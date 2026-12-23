@@ -269,7 +269,7 @@ export class Jump extends Play {
     this.tween(p, { x: to.x }, 1.2, ease.lin, () => { p.stop(); this.wait(); });
   }
   wait() { this.mode = 'scared'; this.brave = 0; this.tween(this, { fear: 1 }, 0.4); this.pet.play('oops'); sfx.back(); this.idle = Math.max(this.idle, 2.5); }
-  near(p) { const q = this.pet, h = q.def.id === 'dog' ? 130 : 110; return dist(p.x, p.y, q.x, q.y - h) < 190; }
+  near(p) { const q = this.pet; if (!q) return false; const h = q.def.id === 'dog' ? 130 : 110; return dist(p.x, p.y, q.x, q.y - h) < 190; }
   down(p) {
     if (this.finger) return;
     if (this.near(p)) {
