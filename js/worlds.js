@@ -15,6 +15,7 @@ import { bathroom } from './bathroom.js';
 import { PETS_WORLD } from './pets.js';
 import { trainsWorld } from './trains.js';
 import { SPACE } from './space.js';
+import { Family, groupPic, livingRoom } from './family.js';
 
 // ---- layout helpers
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
@@ -193,6 +194,10 @@ const drive = { id: 'train', play: Follow, icon: (c) => { line(c, 'M-100,56L100,
   } };
 
 export const WORLDS = [
+  {
+    id: 'family', host: 'dad', direct: true, color: '#F2B48C', dark: '#A8552F', room: livingRoom,
+    games: [{ id: 'together', play: Family, rounds: 0, endless: true, icon: (c) => put(c, groupPic(), 0, 10, { scale: 0.9 }), round: () => null }],
+  },
   {
     id: 'doctor', host: 'big', outfit: 'doctor', color: '#8FD0C4', dark: '#2E7F78',
     room(c, W) {

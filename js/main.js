@@ -8,6 +8,7 @@ import { care } from './bathroom.js';
 import { WORLDS } from './worlds.js';
 import { Choose } from './paint.js';
 import { spaceSign } from './space.js';
+import { groupPic } from './family.js';
 import { Slider } from './slide.js';
 import { update } from './update.js';
 
@@ -65,6 +66,7 @@ export const app = {
 };
 
 const SIGNS = {
+  family(c, w) { put(c, groupPic(false), w * 0.24, 66, { scale: 1.2 }); },
   doctor(c, w) { put(c, thing('plaster', 'pink'), w * 0.27, -96, { scale: 1.05 }); put(c, thing('germ', 'green'), w * 0.3, 70, { scale: 0.95 }); },
   magic(c, w) { put(c, thing('cauldron', 'purple'), w * 0.23, 84, { scale: 1 }); put(c, thing('wand'), w * 0.23, -110, { scale: 0.95 }); },
   hair(c, w) { put(c, thing('scissors', 'blue', 0.4), w * 0.29, -84, { scale: 0.95, rot: -0.7 }); put(c, thing('comb', 'yellow'), w * 0.26, 90, { scale: 0.95, rot: 0.15 }); },

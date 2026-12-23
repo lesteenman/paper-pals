@@ -68,7 +68,7 @@ export class Play extends Scene {
     circ(c, 66, 64, 50, 'rgba(255,253,246,.6)');
     put(c, thing('home'), 66, 64, { scale: 0.62 + 0.1 * Math.min(1, this.holdHome), lift: 0, alpha: 0.85 });
     if (this.holdHome > 0) { c.beginPath(); c.arc(66, 64, 52, -TAU / 4, -TAU / 4 + TAU * Math.min(1, this.holdHome)); c.strokeStyle = C.white; c.lineWidth = 10; c.lineCap = 'round'; c.stroke(); }
-    box(c, W - 28 - this.rounds * 58, 18, this.rounds * 58 + 14, 72, 36, 'rgba(255,253,246,.6)');
+    if (this.rounds) box(c, W - 28 - this.rounds * 58, 18, this.rounds * 58 + 14, 72, 36, 'rgba(255,253,246,.6)');
     for (let i = 0; i < this.rounds; i++) {
       const x = W - 50 - (this.rounds - 1 - i) * 58, on = i < this.round || (this.over && i === this.round);
       c.save(); c.translate(x, 54); c.scale(on ? 1 : 0.75, on ? 1 : 0.75);
