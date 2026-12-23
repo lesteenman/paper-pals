@@ -16,6 +16,7 @@ import { PETS_WORLD } from './pets.js';
 import { trainsWorld } from './trains.js';
 import { SPACE } from './space.js';
 import { Letters, Name, lettersIcon, nameIcon } from './letters.js';
+import { Family, groupPic, livingRoom } from './family.js';
 
 // ---- layout helpers
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
@@ -197,6 +198,10 @@ SPACE.games.unshift({ id: 'name', play: Name, rounds: 2, round: () => ({}), icon
 SPACE.games.splice(4, 0, { id: 'letters', play: Letters, rounds: 4, round: () => ({}), icon: lettersIcon });
 
 export const WORLDS = [
+  {
+    id: 'family', host: 'dad', direct: true, color: '#F2B48C', dark: '#A8552F', room: livingRoom,
+    games: [{ id: 'together', play: Family, rounds: 0, endless: true, icon: (c) => put(c, groupPic(), 0, 10, { scale: 0.9 }), round: () => null }],
+  },
   {
     id: 'doctor', host: 'big', outfit: 'doctor', color: '#8FD0C4', dark: '#2E7F78',
     room(c, W) {

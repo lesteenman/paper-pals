@@ -8,7 +8,7 @@ const { chromium } = require('playwright'), out = process.argv[2];
     const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', (e) => { bad++; console.log('ERR', e.stack); });
     await p.goto('http://localhost:8123/index.html'); await p.waitForFunction('globalThis.kids');
     // One more of everything than there is now, so that both rows have to slide.
-    await p.evaluate(() => { const { WORLDS, app } = kids; while (WORLDS.length < 8) WORLDS.push({ ...WORLDS[WORLDS.length % 4] }); const g = WORLDS[0].games; while (g.length < 9) g.push(g[g.length % 4]); app.home(); }); await p.waitForTimeout(2300);
+    await p.evaluate(() => { const { WORLDS, app } = kids; WORLDS.splice(0, WORLDS.length, ...WORLDS.filter((w) => !w.direct)); while (WORLDS.length < 8) WORLDS.push({ ...WORLDS[WORLDS.length % 4] }); const g = WORLDS[0].games; while (g.length < 9) g.push(g[g.length % 4]); app.home(); }); await p.waitForTimeout(2300);
     const pic = (n) => out && p.screenshot({ path: `${out}/${n}-${w}.png` }), at = () => p.evaluate(() => { const s = kids.stage.scene; return s.g ? 'game' : s.games ? 'menu' : 'home'; }), x = () => p.evaluate(() => Math.round(kids.stage.scene.row.x));
     const drag = async (y, from, to) => { await p.mouse.move(w * from, h * y); await p.mouse.down(); for (let i = 1; i <= 10; i++) { await p.mouse.move(w * (from + (to - from) * i / 10), h * y); await p.waitForTimeout(12); } await p.mouse.up(); await p.waitForTimeout(900); };
     await pic('home'); await drag(0.25, 0.8, 0.3); ok(await x() > 100 && await at() === 'home', 'home slides', await x()); await pic('home-slid');
