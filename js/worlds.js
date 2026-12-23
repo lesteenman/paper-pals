@@ -12,6 +12,9 @@ import { Doctor } from './doctor.js';
 import { bag, tool } from './tools.js';
 import { Care, shaveRound, teethRound, mumHairRound, kidsHairRound, ICONS } from './routine.js';
 import { bathroom } from './bathroom.js';
+import { PETS_WORLD } from './pets.js';
+import { trainsWorld } from './trains.js';
+import { SPACE } from './space.js';
 
 // ---- layout helpers
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
@@ -71,7 +74,7 @@ const shapeGame = (names, magic) => (lv, sc) => {
         c.strokeStyle = 'rgba(255,230,130,.28)'; c.lineWidth = 44; c.stroke(); c.strokeStyle = '#FFE680'; c.lineWidth = 18; c.stroke();
         dots(c, st, 'rgba(255,255,255,.85)', 9, 46);
       } else {
-        c.beginPath(); track.trace(c, st.s); c.setLineDash([26, 24]); c.lineCap = 'butt'; c.strokeStyle = C.ink; c.lineWidth = 8; c.stroke(); c.setLineDash([]);
+        c.beginPath(); track.trace(c, st.s); c.setLineDash([26, 24]); c.lineDashOffset = st.s; c.lineCap = 'butt'; c.strokeStyle = C.ink; c.lineWidth = 8; c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
         c.beginPath(); track.trace(c, 0, st.s); c.strokeStyle = shade(C.ink, 0.1); c.lineWidth = 12; c.stroke();
       }
     },
@@ -166,6 +169,28 @@ function washRound(lv, sc) {
 // ---- rooms
 const floor = (c, W, y, col) => { paper(c, `M0,${y}L${W},${y}L${W},1000L0,1000Z`, col, -8); };
 const windowAt = (c, x, y, w, h, frame, sky) => { box(c, x - 12, y - 4, w + 24, h + 24, 22, 'rgba(45,20,70,.15)'); box(c, x - 12, y - 12, w + 24, h + 24, 22, frame); box(c, x, y, w, h, 14, sky); };
+
+/** Drive the train to the station and pick up two bears on the way. */
+const drive = { id: 'train', play: Follow, icon: (c) => { line(c, 'M-100,56L100,56', '#8C5A3C', 12); put(c, thing('engine', 'red'), 0, 0, { scale: 1 }); },
+  round(lv, sc) {
+    const track = winding(lv, 250, W - 190, 330, 800), rail = new Path2D(), ties = new Path2D(), pt = (s) => { if (s >= 0) return track.at(s); const a = track.at(0); return { x: a.x + s, y: a.y, a: 0 }; };
+    for (const o of [-20, 20]) for (let s = -420; s <= track.total; s += 14) { const q = pt(s), x = q.x - Math.sin(q.a) * o, y = q.y + Math.cos(q.a) * o; if (s === -420) rail.moveTo(x, y); else rail.lineTo(x, y); }
+    for (let s = -420; s <= track.total; s += 38) { const q = pt(s); ties.moveTo(q.x + Math.sin(q.a) * 38, q.y - Math.cos(q.a) * 38); ties.lineTo(q.x - Math.sin(q.a) * 38, q.y + Math.cos(q.a) * 38); }
+    const col = pick(KEYS), e = track.at(track.total), wait = [0.3, 0.62].map((f, i) => ({ s: f * track.total, on: 0, i, sp: thing('bear', ['orange', 'pink'][i], 0.62) })), wag = (i) => 150 + i * 138;
+    return {
+      strokes: [{ track }], step: 90, pause: 2.2, keepTool: true,
+      under(c) {
+        line(c, ties, '#A5683F', 15); line(c, rail, '#6E6680', 9);
+        put(c, thing('station'), e.x + 40, e.y - 120, { scale: 1.2 });
+        for (const w of wait) if (w.on < 1) { const q = track.at(w.s), h = pt(sc.st.s - wag(w.i)), k = w.on; put(c, w.sp, lerp(q.x, h.x, k), lerp(q.y - 112, h.y - 60, k) - Math.sin(k * Math.PI) * 90 - Math.abs(Math.sin(sc.t * 4 + w.i)) * 12 * (1 - k), { scale: 1 }); }
+      },
+      path: (c, st) => dots(c, st, 'rgba(255,255,255,.85)', 8, 52),
+      over2(c) { for (const i of [1, 0]) { const q = pt(sc.st.s - wag(i)); c.save(); c.translate(q.x, q.y); c.rotate(q.a); if (wait[i].on >= 1) put(c, wait[i].sp, 0, -58, { scale: 1, lift: 0 }); put(c, thing('wagon', ['green', 'blue'][i]), 0, -12, { scale: 1.05 }); c.restore(); } },
+      onStep(h) { for (const w of wait) if (!w.on && sc.st.s - wag(w.i) > w.s - 30) { w.on = 0.01; sc.tween(w, { on: 1 }, 0.4, (t) => t); sfx.yes(); } sc.burst(h.x + 10, h.y - 90, 2, { kind: 'puff', color: '#fff', speed: 90, g: -160, size: 17 }); },
+      tool: (c, h) => { c.rotate(h.a); put(c, thing('engine', col), 0, -20, { scale: 1.15 }); },
+      finish: () => { sfx.toot(); return 0.5; },
+    };
+  } };
 
 export const WORLDS = [
   {
@@ -287,7 +312,7 @@ export const WORLDS = [
     ],
   },
   {
-    id: 'craft', pets: true, color: '#FFD36B', dark: '#B8741A',
+    id: 'craft', host: 'big', color: '#FFD36B', dark: '#B8741A',
     room(c, W) {
       c.fillStyle = '#FFDF8F'; c.fillRect(0, 0, W, 1000);
       c.strokeStyle = 'rgba(200,130,30,.16)'; c.lineWidth = 4; for (let y = 50; y < 1000; y += 74) { c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W * 0.3, y + 34, W * 0.6, y - 34, W, y + 10); c.stroke(); }
@@ -298,26 +323,6 @@ export const WORLDS = [
     games: [
       { id: 'cutout', play: Follow, icon: (c) => { c.save(); c.scale(0.34, 0.34); fill(c, SHAPES.heart, C.red); c.setLineDash([26, 26]); line(c, SHAPES.heart, C.ink, 16); c.restore(); put(c, thing('scissors', 'blue', 0.4), 30, 52, { scale: 0.72, rot: -0.6 }); }, round: shapeGame([['heart', 'egg', 'circle'], ['fish', 'cloud', 'house'], ['car', 'star']]) },
       { id: 'puzzle', play: Match, icon: (c) => { silhouette(c, shapeSticker('star', false), -40, 24, { scale: 0.24, alpha: 0.5 }); put(c, shapeSticker('star', false), 34, -20, { scale: 0.26 }); }, round: shadowGame(Object.keys(SHAPES), (n) => shapeSticker(n, false), 0.44) },
-      { id: 'train', play: Follow, icon: (c) => { line(c, 'M-100,56L100,56', '#8C5A3C', 12); put(c, thing('engine', 'red'), 0, 0, { scale: 1 }); },
-        round(lv, sc) {
-          const track = winding(lv, 250, W - 190, 330, 800), rail = new Path2D(), ties = new Path2D(), pt = (s) => { if (s >= 0) return track.at(s); const a = track.at(0); return { x: a.x + s, y: a.y, a: 0 }; };
-          for (const o of [-20, 20]) for (let s = -420; s <= track.total; s += 14) { const q = pt(s), x = q.x - Math.sin(q.a) * o, y = q.y + Math.cos(q.a) * o; if (s === -420) rail.moveTo(x, y); else rail.lineTo(x, y); }
-          for (let s = -420; s <= track.total; s += 38) { const q = pt(s); ties.moveTo(q.x + Math.sin(q.a) * 38, q.y - Math.cos(q.a) * 38); ties.lineTo(q.x - Math.sin(q.a) * 38, q.y + Math.cos(q.a) * 38); }
-          const col = pick(KEYS), e = track.at(track.total), wait = [0.3, 0.62].map((f, i) => ({ s: f * track.total, on: 0, i, sp: thing('bear', ['orange', 'pink'][i], 0.62) })), wag = (i) => 150 + i * 138;
-          return {
-            strokes: [{ track }], step: 90, pause: 2.2, keepTool: true,
-            under(c) {
-              line(c, ties, '#A5683F', 15); line(c, rail, '#6E6680', 9);
-              put(c, thing('station'), e.x + 40, e.y - 120, { scale: 1.2 });
-              for (const w of wait) if (w.on < 1) { const q = track.at(w.s), h = pt(sc.st.s - wag(w.i)), k = w.on; put(c, w.sp, lerp(q.x, h.x, k), lerp(q.y - 112, h.y - 60, k) - Math.sin(k * Math.PI) * 90 - Math.abs(Math.sin(sc.t * 4 + w.i)) * 12 * (1 - k), { scale: 1 }); }
-            },
-            path: (c, st) => dots(c, st, 'rgba(255,255,255,.85)', 8, 52),
-            over2(c) { for (const i of [1, 0]) { const q = pt(sc.st.s - wag(i)); c.save(); c.translate(q.x, q.y); c.rotate(q.a); if (wait[i].on >= 1) put(c, wait[i].sp, 0, -58, { scale: 1, lift: 0 }); put(c, thing('wagon', ['green', 'blue'][i]), 0, -12, { scale: 1.05 }); c.restore(); } },
-            onStep(h) { for (const w of wait) if (!w.on && sc.st.s - wag(w.i) > w.s - 30) { w.on = 0.01; sc.tween(w, { on: 1 }, 0.4, (t) => t); sfx.yes(); } sc.burst(h.x + 10, h.y - 90, 2, { kind: 'puff', color: '#fff', speed: 90, g: -160, size: 17 }); },
-            tool: (c, h) => { c.rotate(h.a); put(c, thing('engine', col), 0, -20, { scale: 1.15 }); },
-            finish: () => { sfx.toot(); return 0.5; },
-          };
-        } },
       { id: 'bears', play: Match, icon: (c) => { put(c, thing('house3', 'pink', 1), 24, -6, { scale: 1 }); put(c, thing('bear', 'orange', 1), -50, 40, { scale: 0.55 }); },
         round(lv, sc) { const n = lv ? 3 : 2, set = shuffle(lv ? sizes : [sizes[0], sizes[2]]), hc = colors(n), xs = spread(n, 330, W - 40), bc = pick(['brown', 'orange', 'pink']); return { tray: true, kid: stand(sc.app), targets: set.map(([k, s], i) => ({ key: k, x: xs[i], y: 890 - 95 * s * 1.35, r: 130 + 30 * s, scale: s * 1.35, sprite: thing('house3', hc[i], 1), drop: [0, 35 * s], stick: s * 0.52 })), items: scramble(set).map(([k, s], i) => ({ key: k, x: spread(n, 170, W - 170)[i], y: 295, sprite: thing('bear', bc, 1), scale: s * 1.1 })) }; } },
       { id: 'bite', play: Bite, icon: mouseIcon, round: () => ({}) },
@@ -334,6 +339,9 @@ export const WORLDS = [
       { id: 'shave', play: Care, rounds: 2, icon: ICONS.shave, round: shaveRound },
     ],
   },
+  PETS_WORLD,
+  trainsWorld(drive),
+  SPACE,
 ];
 for (const w of WORLDS) {
   for (const g of w.games) {

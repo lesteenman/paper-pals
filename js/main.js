@@ -1,5 +1,5 @@
 // Home, the worlds' menus, the little party after each game, and starting up.
-import { Scene, stage, W, H, TAU, ease, rand, pick } from './core.js';
+import { Scene, stage, W, H, EDGE, TAU, ease, rand, pick } from './core.js';
 import { sfx, audio } from './audio.js';
 import { C, KEYS, Backdrop, paper, circ, box, fill, line, put, sprite, starPath } from './art.js';
 import { thing, shapeSticker } from './props.js';
@@ -7,6 +7,9 @@ import { FAMILY, PETS, Character, Pet } from './character.js';
 import { care } from './bathroom.js';
 import { WORLDS } from './worlds.js';
 import { Choose } from './paint.js';
+import { spaceSign } from './space.js';
+import { Slider } from './slide.js';
+import { update } from './update.js';
 
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 
@@ -22,6 +25,7 @@ export const app = {
   won: new Set(store.get('won', [])),
   turn: (Math.random() * FAMILY.length) | 0, // whose turn it is; every round someone else comes in
   world: null,
+  slid: {}, // how far each menu was slid, to come back to the same place
   /**
    * Someone for a game: the next person in line, `next` places further on, a certain one (`who`),
    * or the world's own (`host`). `head` sets the size by the head instead of by the body.
@@ -32,6 +36,7 @@ export const app = {
     if (host) { who = w.host; o.outfit = w.outfit; }
     const def = FAMILY.find((d) => d.id === who) ?? FAMILY[(this.turn + Number(next)) % FAMILY.length];
     const k = new Character(def, { ...o, scale: scale * (FIT[def.id] ?? 1) });
+    if (host) w.wear?.(k);
     if (head) { const still = k.still; k.still = true; k.scale = 1; k.update(0); k.scale = head / headScale(k); k.still = still; k.update(0); }
     return k;
   },
@@ -42,7 +47,8 @@ export const app = {
     return p;
   },
   home() { stage.go(() => new Home(), W / 2, H / 2); },
-  menu(w, x, y) { this.world = WORLDS.find((q) => q.id === w.id); stage.go(() => new Menu(this.world), x, y); },
+  /** A world with `direct` has no menu: its card opens its first game, and leaving that goes home. */
+  menu(w, x, y) { if (w.direct) { this.home(); return; } this.world = WORLDS.find((q) => q.id === w.id); stage.go(() => new Menu(this.world), x, y); },
   /** Some games first ask who it is for (`choose`), unless `who` says so. */
   play(g, x, y, who) {
     this.world = g.world; if (g.choose) g.guest = who;
@@ -64,14 +70,16 @@ const SIGNS = {
   hair(c, w) { put(c, thing('scissors', 'blue', 0.4), w * 0.29, -84, { scale: 0.95, rot: -0.7 }); put(c, thing('comb', 'yellow'), w * 0.26, 90, { scale: 0.95, rot: 0.15 }); },
   face(c, w) { put(c, thing('brush', 'red'), w * 0.27, -84, { scale: 1.2 }); put(c, thing('pot', 'blue'), w * 0.26, 94, { scale: 0.9 }); },
   routine(c, w) { put(c, care('toothbrush', 'purple', '#FF9CC2'), w * 0.2, -120, { scale: 0.66 }); put(c, care('towel', 'pink'), w * 0.29, 112, { scale: 0.8, rot: 0.1 }); },
+  pets() {}, // the dog and the cat fill the card themselves
+  trains(c, w, t) { put(c, thing('engine', 'red'), w * 0.25, 120 + Math.abs(Math.sin(t * 5)) * -4, { scale: 1.25 }); },
+  space: spaceSign,
   craft(c, w, t) {
-    put(c, shapeSticker('house', t % 3.1 < 0.13), -w * 0.3, -110, { scale: 0.3, rot: -0.1 + Math.sin(t * 2) * 0.04 });
-    put(c, shapeSticker('star', t % 2.6 < 0.13), 0, -76, { scale: 0.29, rot: Math.sin(t * 2 + 1) * 0.06 });
-    put(c, thing('scissors', 'red', 0.4), w * 0.29, -112, { scale: 0.9, rot: -0.6 });
+    put(c, shapeSticker('house', t % 3.1 < 0.13), w * 0.27, 96, { scale: 0.36, rot: Math.sin(t * 2) * 0.04 });
+    put(c, thing('scissors', 'red', 0.4), w * 0.28, -96, { scale: 1, rot: -0.6 });
   },
 };
 
-/** Six big cards, each a little scene from its world. */
+/** Big cards, each a little scene from its world: three beside each other, or two rows that slide. */
 class Home extends Scene {
   constructor() {
     super();
@@ -81,27 +89,36 @@ class Home extends Scene {
       paper(c, `M0,760Q${w * 0.3},690 ${w * 0.55},735T${w},720L${w},1000L0,1000Z`, '#86C45E', -10);
       for (let i = 0; i < 26; i++) { const x = ((i * 0.618) % 1) * w, y = 790 + ((i * 53) % 190); circ(c, x, y, 9, [C.white, C.yellow, C.pink][i % 3]); circ(c, x, y, 4, C.orange); }
     });
-    const gap = 36, cw = (W - gap * 2) / 3, ch = 432;
-    this.sound = cw * 2 + gap * 1.5; // for grown-ups: small, where the cards meet
+    const gap = 36, n = WORLDS.length, slides = n > 6, cw = slides ? (W - gap * 2) / 3.3 : (W - gap * 2) / 3, ch = 420, cols = Math.ceil(n / 2);
+    this.row = new Slider(slides ? cols * (cw + gap) - gap : 0, app.slid.home);
     this.cards = WORLDS.map((w, i) => {
-      const top = i < 3, x = cw / 2 + (i % 3) * (cw + gap), y = top ? 40 + ch / 2 : 1000 - 40 - ch / 2;
+      const top = slides ? i % 2 === 0 : i < 3, x = slides ? cw / 2 + ((i / 2) | 0) * (cw + gap) : top ? cw / 2 + i * (cw + gap) : W / 2 + (i - 3 - (n - 4) / 2) * (cw + gap), y = (top ? 22 : 22 + ch + 26) + ch / 2; // the strip below is for sound and updates
       let kid;
       if (w.pets) kid = app.pet({ who: 'dog', x: -cw * 0.2, y: ch / 2 - 30, scale: 0.86 });
-      else { kid = app.kid({ who: w.host, x: -cw * 0.17, y: 0, head: 0.68, outfit: w.outfit }); kid.y = -18 - kid.at('nose').y; }
+      else { kid = app.kid({ who: w.host, x: -cw * 0.17, y: 0, head: 0.68, outfit: w.outfit }); w.wear?.(kid); kid.y = -18 - kid.at('nose').y; }
       const cat = w.pets ? app.pet({ who: 'cat', x: cw * 0.24, y: ch / 2 - 26, scale: 0.8, flip: true }) : null;
-      const pic = sprite('card|' + w.id, 700, (c) => { c.beginPath(); c.roundRect(-cw / 2, -ch / 2, cw, ch, 46); c.clip(); const k = ch / H; c.translate(-cw / 2, -ch / 2); c.scale(k, k); w.room(c, cw / k); });
+      const pic = sprite(`card|${w.id}|${Math.round(cw)}`, 700, (c) => { c.beginPath(); c.roundRect(-cw / 2, -ch / 2, cw, ch, 46); c.clip(); const k = ch / H; c.translate(-cw / 2, -ch / 2); c.scale(k, k); w.room(c, cw / k); });
       return { w, x, y, cw, ch, kid, cat, pic, born: 0, hop: 0 };
     });
     this.cards.forEach((q, i) => this.after(0.15 + i * 0.09, () => { this.tween(q, { born: 1 }, 0.5, ease.back); sfx.note(i, 0.12); }));
     this.nextWave = 1.5;
   }
+  settle(old) { this.t = old.t; this.tweens = []; this.timers = []; for (const q of this.cards) q.born = 1; }
   down(p) {
-    if (Math.hypot(p.x - this.sound, p.y - 500) < 46) { audio.toggle(); sfx.tap(); return; }
-    const q = this.cards.find((o) => Math.abs(p.x - o.x) < o.cw / 2 && Math.abs(p.y - o.y) < o.ch / 2);
-    if (q) { sfx.yes(); q.kid.play('cheer'); q.cat?.play('cheer'); this.tween(q, { hop: 1 }, 0.4, ease.lin, () => { q.hop = 0; }); this.after(0.3, () => app.menu(q.w, q.x, q.y)); return; }
+    if (Math.hypot(p.x - (W - 50), p.y - 944) < 62) { audio.toggle(); sfx.tap(); return; }
+    if (update.on && p.x < 170 && p.y > 910) { update.now(); return; } // for grown-ups: look for a new version now
+    const dir = this.row.arrow(p, 455); if (dir) { sfx.whoosh(); this.row.page(dir); return; }
+    this.row.down(p);
+  }
+  move(p) { this.row.move(p); }
+  up(p) {
+    if (!this.row.up(p) || this.opening) return;
+    const x = p.x + this.row.x, q = this.cards.find((o) => Math.abs(x - o.x) < o.cw / 2 && Math.abs(p.y - o.y) < o.ch / 2);
+    if (q) { this.opening = true; sfx.yes(); q.kid.play('cheer'); q.cat?.play('cheer'); this.tween(q, { hop: 1 }, 0.4, ease.lin, () => { q.hop = 0; }); this.after(0.3, () => (q.w.direct ? app.play(q.w.games[0], q.x - this.row.x, q.y) : app.menu(q.w, q.x - this.row.x, q.y))); return; }
     this.burst(p.x, p.y, 5, { kind: 'star', color: '#fff', speed: 250, size: 14 }); sfx.note((p.x / 120) | 0, 0.15);
   }
   update(dt) {
+    this.row.update(dt); app.slid.home = this.row.x;
     for (const q of this.cards) { q.kid.update(dt); q.cat?.update(dt); }
     this.nextWave -= dt;
     if (this.nextWave < 0) { this.nextWave = rand(3, 5); const k = pick(this.cards.filter((q) => !q.kid.action)); k?.kid.play(pick(['wave', 'giggle', 'nod'])); }
@@ -109,8 +126,9 @@ class Home extends Scene {
   draw(c) {
     this.back.draw(c);
     for (const q of this.cards) {
+      if (Math.abs(q.x - this.row.x - W / 2) > W / 2 + EDGE + q.cw / 2 + 10) continue;
       const k = Math.max(0.01, q.born) * (1 + Math.sin(q.hop * Math.PI) * 0.06), { cw, ch } = q;
-      c.save(); c.translate(q.x, q.y); c.scale(k, k);
+      c.save(); c.translate(q.x - this.row.x, q.y); c.scale(k, k);
       box(c, -cw / 2 - 4, -ch / 2 + 10, cw + 8, ch + 4, 50, 'rgba(45,20,70,.25)');
       box(c, -cw / 2 - 2, -ch / 2 - 2, cw + 4, ch + 4, 48, '#FFFDF6');
       put(c, q.pic, 0, 0, { lift: 0 });
@@ -120,7 +138,12 @@ class Home extends Scene {
       c.beginPath(); c.roundRect(-cw / 2 + 5, -ch / 2 + 5, cw - 10, ch - 10, 42); c.strokeStyle = '#FFFDF6'; c.lineWidth = 14; c.stroke();
       c.restore();
     }
-    c.save(); c.translate(this.sound, 500); c.scale(0.78, 0.78); circ(c, 0, 0, 46, '#FFFDF6'); fill(c, 'M-22,-9h13l16,-14v46l-16,-14h-13Z', C.ink); line(c, audio.muted ? 'M14,-9L28,9M28,-9L14,9' : 'M15,-10Q22,0 15,10M22,-17Q34,0 22,17', C.ink, 5); c.restore();
+    this.row.drawArrows(c, 455, this.t);
+    if (update.on) { // small and pale: it is for grown-ups
+      c.fillStyle = 'rgba(45,20,70,.5)'; c.font = '22px sans-serif'; c.textBaseline = 'middle'; c.fillText(update.label, 24, 952);
+      if (update.next || update.checking) { c.beginPath(); c.arc(8, 951, 8, this.t * 5, this.t * 5 + (update.next ? TAU : TAU * 0.7)); c.strokeStyle = update.next ? C.green : 'rgba(45,20,70,.5)'; c.lineWidth = 4; c.stroke(); }
+    }
+    c.save(); c.translate(W - 50, 944); circ(c, 0, 0, 46, 'rgba(255,255,255,.8)'); fill(c, 'M-22,-9h13l16,-14v46l-16,-14h-13Z', C.ink); line(c, audio.muted ? 'M14,-9L28,9M28,-9L14,9' : 'M15,-10Q22,0 15,10M22,-17Q34,0 22,17', C.ink, 5); c.restore();
   }
 }
 
@@ -128,9 +151,10 @@ class Menu extends Scene {
   constructor(w) {
     super();
     this.w = w; this.back = new Backdrop((c, full) => { w.room(c, full); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(0, 0, full, H); });
-    const n = w.games.length, gap = Math.min(330, (W - 40) / n);
-    this.r = Math.min(138, gap * 0.45);
-    this.games = w.games.map((g, i) => ({ g, x: W / 2 + (i - (n - 1) / 2) * gap, y: 330 + (i % 2 ? 46 : -20), born: 0, hop: 0 }));
+    // If the buttons would get small, the row slides, with half a button showing that there is more.
+    const n = w.games.length, fits = W / n >= 250, gap = fits ? Math.min(330, W / n) : W / (Math.round(W / 270 - 0.5) + 0.5);
+    this.r = Math.min(138, gap * 0.45); this.row = new Slider(fits ? 0 : n * gap, app.slid[w.id]);
+    this.games = w.games.map((g, i) => ({ g, x: fits ? W / 2 + (i - (n - 1) / 2) * gap : (i + 0.5) * gap, y: 330 + (i % 2 ? 46 : -20), born: 0, hop: 0 }));
     this.games.forEach((q, i) => this.after(0.2 + i * 0.09, () => { this.tween(q, { born: 1 }, 0.5, ease.back); sfx.note(i, 0.12); }));
     this.kid = app.kid({ x: W / 2, y: 975, scale: w.host === 'dad' ? 0.64 : 0.7, host: true });
     // The pets come along: both in their own world, one of them everywhere else.
@@ -140,23 +164,32 @@ class Menu extends Scene {
   }
   down(p) {
     if (p.x < 140 && p.y < 140) { sfx.tap(); app.home(); return; }
-    const q = this.games.find((o) => Math.hypot(p.x - o.x, p.y - o.y) < this.r + 12);
-    if (q) { sfx.yes(); this.tween(q, { hop: 1 }, 0.35, ease.lin); this.after(0.12, () => app.play(q.g, q.x, q.y)); return; }
+    const dir = this.row.arrow(p, 340); if (dir) { sfx.whoosh(); this.row.page(dir); return; }
+    this.row.down(p);
+  }
+  move(p) { this.row.move(p); }
+  up(p) {
+    if (!this.row.up(p) || this.opening) return;
+    const q = this.games.find((o) => Math.hypot(p.x + this.row.x - o.x, p.y - o.y) < this.r + 12);
+    if (q) { this.opening = true; sfx.yes(); this.tween(q, { hop: 1 }, 0.35, ease.lin); this.after(0.12, () => app.play(q.g, q.x - this.row.x, q.y)); return; }
     if (this.pet.hit(p.x, p.y)) { this.pet.play('giggle'); sfx.giggle(); return; }
     if (this.kid.hit(p.x, p.y)) { if (Math.random() < 0.35) { sfx.inhale(); this.kid.play('sneeze', { at: () => { const m = this.kid.at('mouth'); this.burst(m.x, m.y, 16, { kind: 'bubble', color: '#BFE6F5', speed: 700, size: 12 }); } }); } else { this.kid.play('giggle'); sfx.giggle(); } }
   }
-  update(dt) { this.kid.update(dt); this.pet.update(dt); }
+  settle(old) { this.t = old.t; this.tweens = []; this.timers = []; for (const q of this.games) q.born = 1; }
+  update(dt) { this.kid.update(dt); this.pet.update(dt); this.row.update(dt); app.slid[this.w.id] = this.row.x; }
   draw(c) {
     this.back.draw(c);
     this.kid.draw(c); this.pet.draw(c);
     for (const q of this.games) {
       const k = Math.max(0.01, q.born) * (1 + Math.sin(this.t * 2 + q.x) * 0.015 + Math.sin(q.hop * Math.PI) * 0.12) * (this.r / 125);
-      c.save(); c.translate(q.x, q.y); c.scale(k, k);
+      if (Math.abs(q.x - this.row.x - W / 2) > W / 2 + EDGE + this.r * 1.2) continue;
+      c.save(); c.translate(q.x - this.row.x, q.y); c.scale(k, k);
       circ(c, 0, 12, 128, 'rgba(45,20,70,.22)'); circ(c, 0, 0, 128, '#FFFDF6'); circ(c, 0, 0, 113, this.w.color);
       c.save(); c.beginPath(); c.arc(0, 0, 113, 0, TAU); c.clip(); q.g.icon(c); c.restore();
       if (app.won.has(q.g.id)) { c.save(); c.translate(88, -88); fill(c, starPath(34), C.yellow); line(c, starPath(34), C.orange, 12); fill(c, starPath(34), C.yellow); c.restore(); }
       c.restore();
     }
+    this.row.drawArrows(c, 340, this.t);
     circ(c, 72, 78, 54, 'rgba(45,20,70,.2)'); circ(c, 72, 70, 54, '#FFFDF6'); put(c, thing('home'), 72, 70, { scale: 0.62, lift: 0 });
   }
 }
@@ -205,4 +238,4 @@ document.addEventListener('visibilitychange', () => { stage.paused = document.hi
 try { history.pushState(1, ''); addEventListener('popstate', () => { if (!(stage.scene instanceof Home)) { app.back(); history.pushState(1, ''); } else history.back(); }); } catch { /* embedded page */ }
 globalThis.kids = { app, stage, WORLDS };
 stage.start(() => new Home());
-if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.NO_SW) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ((location.protocol === 'https:' || globalThis.TEST_SW) && !globalThis.NO_SW) update.start(() => stage.scene instanceof Home && !stage.wipe && !stage.scene.opening, () => stage.scene.idle, globalThis.TEST_SW);
