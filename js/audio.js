@@ -77,6 +77,7 @@ export const sfx = {
   beep: () => tone(1250, { dur: 0.12, vol: 0.12, type: 'triangle' }),
   glug: () => { tone(210, { to: 430, dur: 0.12, vol: 0.28 }); noise({ dur: 0.08, vol: 0.08, f: 700 }); },
   squirt: () => noise({ dur: 0.4, vol: 0.2, f: 1400, to: 3600, q: 2, attack: 0.03 }),
+  poot: () => { for (let i = 0; i < 7; i++) tone(150 - i * 7, { to: 105 - i * 6, at: i * 0.045, dur: 0.05, vol: 0.3, type: 'sawtooth' }); tone(120, { to: 190, at: 0.33, dur: 0.12, vol: 0.2, type: 'sawtooth' }); },
   toot: () => { tone(523, { dur: 0.3, vol: 0.12, type: 'triangle' }); tone(659, { dur: 0.3, vol: 0.12, type: 'triangle' }); },
 };
 
