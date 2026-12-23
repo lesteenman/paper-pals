@@ -11,13 +11,15 @@ const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i +
 const colors = (n) => shuffle(KEYS).slice(0, n);
 /** The world's own kid, watching from the corner. */
 const stand = (app, o = {}) => app.kid({ x: 140, y: 965, scale: 0.7, host: true, ...o });
-/** Draw in stage coordinates, but glued to the kid's head. Call while the kid is at rest. */
+/** Someone close up: `size` is the scale of the head's own space, whoever it is. Tools and paint use the same scale. */
+const closeUp = (app, size, noseY, o = {}) => { const k = app.kid({ x: W / 2, y: 0, head: size, still: true, ...o }); k.y = noseY - k.at('nose').y; k.update(0); k.size = size; return k; };
+/** Draw in stage coordinates, but glued to the head. Call while the person is at rest. */
 const glue = (kid, fn) => {
-  const n = kid.at('nose'), [ax, ay] = kid.def.anchors.nose.at, s = kid.scale;
+  const n = kid.at('nose'), [ax, ay] = kid.def.anchors.nose.at, s = kid.size;
   return (c) => { c.save(); c.translate(ax, ay); c.scale(1 / s, 1 / s); c.translate(-n.x, -n.y); fn(c); c.restore(); };
 };
-const closeUp = (app, scale, noseY, o = {}) => { const k = app.kid({ x: W / 2, y: 0, scale, still: true, ...o }); k.y = noseY - k.def.anchors.nose.at[1] * scale; k.update(0); return k; };
-const rel = (kid) => { const n = kid.at('nose'), s = kid.scale; return (x, y) => ({ x: n.x + x * s, y: n.y + y * s }); };
+/** From the nose, in the head's own units, to the stage. */
+const rel = (kid) => { const n = kid.at('nose'), s = kid.size; return (x, y) => ({ x: n.x + x * s, y: n.y + y * s }); };
 
 // ---- recipes shared by several worlds
 const countGame = (target, item, tScale = 1) => (lv, sc) => {
@@ -47,6 +49,7 @@ const shadowGame = (names, art, scale) => (lv, sc) => {
   };
 };
 const sizes = [['s', 0.62], ['m', 0.95], ['l', 1.32]];
+const hatSizes = [['s', 0.56], ['m', 0.8], ['l', 1.1]]; // smaller: a tall parent and a hat have to fit under the row of hats
 
 /** Cut along the line; what's cut out comes alive. Also used for drawing with a wand. */
 const shapeGame = (names, magic) => (lv, sc) => {
@@ -97,7 +100,7 @@ const bald = (kid) => { kid.hide.add('hairBack'); kid.hide.add('hairFront'); };
 const cap = (kid) => (c) => { const h = kid.palette.hair; fill(c, CAP, h); line(c, 'M-100,-588C-74,-618 -40,-630 0,-632', shade(h, 0.25), 9); };
 
 function combRound(lv, sc) {
-  const kid = closeUp(sc.app, 1.4, 430, lv ? { next: true } : {}), at = rel(kid), hair = kid.palette.hair;
+  const kid = closeUp(sc.app, 1.5, 430, lv ? { next: true } : {}), at = rel(kid), hair = kid.palette.hair;
   bald(kid);
   const lock = (sd, o) => ({ track: Track.through([at(sd * (118 + o * 30), -120), at(sd * (150 + o * 62), -20), at(sd * (158 + o * 74), 130), at(sd * (150 + o * 70), 300)]), sd, o });
   const strokes = [lock(-1, 1), lock(-1, 0), lock(1, 0), lock(1, 1)];
@@ -119,7 +122,7 @@ function combRound(lv, sc) {
 }
 
 function cutRound(lv, sc) {
-  const kid = closeUp(sc.app, 1.4, 430, lv ? { next: true } : {}), at = rel(kid), hair = kid.palette.hair, S = kid.scale;
+  const kid = closeUp(sc.app, 1.5, 430, lv ? { next: true } : {}), at = rel(kid), hair = kid.palette.hair, S = kid.size;
   bald(kid);
   const strands = [], add = (g, x, y0, y1, cy) => { const a = at(x, y0); strands.push({ g, x: a.x, y0: a.y, y1: at(x, y1).y + rand(-22, 22), cy: at(x, cy).y, cut: false, tone: rand(-0.14, 0.14) }); };
   for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) add(sd < 0 ? 0 : 1, sd * (118 + i * 19), -110 + i * 9, 320, 128 + i * 3);
@@ -145,7 +148,7 @@ function cutRound(lv, sc) {
 }
 
 function washRound(lv, sc) {
-  const kid = closeUp(sc.app, 1.35, 520, lv ? { next: true } : {}), at = rel(kid), pts = [];
+  const kid = closeUp(sc.app, 1.55, 520, lv ? { next: true } : {}), at = rel(kid), pts = [];
   for (let i = 0; i < 7; i++) { const a = Math.PI + (i / 6) * Math.PI; pts.push(at(Math.cos(a) * 128, -52 + Math.sin(a) * 128)); }
   pts.push(at(-48, -132), at(48, -132), at(-44, 74), at(0, 88), at(44, 74));
   const spots = () => pts.map((p) => ({ ...p, r: 60 }));
@@ -163,7 +166,7 @@ function washRound(lv, sc) {
 }
 
 function paintRound(lv, sc) {
-  const kid = closeUp(sc.app, 1.95, 545), at = rel(kid), S = kid.scale, ex = Math.abs(kid.def.anchors.eyeL.at[0]), ey = kid.def.anchors.eyeL.at[1] - kid.def.anchors.nose.at[1];
+  const kid = closeUp(sc.app, 2.15, 545), at = rel(kid), S = kid.size, ex = Math.abs(kid.def.anchors.eyeL.at[0]), ey = kid.def.anchors.eyeL.at[1] - kid.def.anchors.nose.at[1];
   const L = (pts, col, w) => ({ track: Track.through(pts.map(([x, y]) => at(x, y))), col, w });
   const both = (pts, col, w) => [L(pts, col, w), L(pts.map(([x, y]) => [-x, y]), col, w)];
   let strokes, extra = () => {};
@@ -193,7 +196,7 @@ function paintRound(lv, sc) {
 }
 
 function blushRound(lv, sc) {
-  const kid = closeUp(sc.app, 1.95, 545, lv ? { next: true } : {}), A = kid.def.anchors, sp = (n, r, dy = 0) => { const p = kid.at(n); return { x: p.x, y: p.y + dy * kid.scale, r }; };
+  const kid = closeUp(sc.app, 2.15, 545, lv ? { next: true } : {}), A = kid.def.anchors, sp = (n, r, dy = 0) => { const p = kid.at(n); return { x: p.x, y: p.y + dy * kid.size, r }; };
   const [cc, lc, ec] = [pick(['#F2637E', '#F58A2C', '#E85FA8']), pick(['#D7263D', '#C2367A', '#E8483F']), pick([C.blue, C.purple, C.green])];
   const cheeks = [sp('cheekL', 70), sp('cheekR', 70)], lips = [sp('mouth', 60)], lids = [sp('eyeL', 60, -26), sp('eyeR', 60, -26)];
   kid.hooks.paint = (c) => {
@@ -218,7 +221,7 @@ const windowAt = (c, x, y, w, h, frame, sky) => { box(c, x - 12, y - 4, w + 24, 
 
 export const WORLDS = [
   {
-    id: 'doctor', host: 1, outfit: 'doctor', color: '#8FD0C4', dark: '#2E7F78',
+    id: 'doctor', host: 'big', outfit: 'doctor', color: '#8FD0C4', dark: '#2E7F78',
     room(c, W) {
       c.fillStyle = '#A9DDD0'; c.fillRect(0, 0, W, 1000);
       c.fillStyle = '#9BD3C5'; for (let x = 0; x < W; x += 130) c.fillRect(x, 0, 65, 700);
@@ -266,13 +269,13 @@ export const WORLDS = [
         round: (lv) => ({ cols: [4, 5, 6][lv], rows: [2, 3, 4][lv], skin: { floor: '#6B647D', edge: '#E9E2D0', dash: '#FFE9A8' }, goal: thing('hospital'), hero: (c, dir) => put(c, thing('ambulance'), 0, 0, { scale: 1.05, sx: dir }) }),
         bg: '#7CC36A' },
       { id: 'germs', play: Pop, count: true, icon: (c) => { put(c, thing('germ', 'green'), -28, 18, { scale: 0.85 }); put(c, thing('germ', 'purple'), 48, -34, { scale: 0.62 }); },
-        round: (lv, sc) => { const kid = sc.app.kid({ x: W / 2, y: 975, scale: 0.95 }), n = [4, 6, 8][lv]; return {
+        round: (lv, sc) => { const kid = lv === 1 ? sc.app.pet({ who: 'dog', x: W / 2, y: 965, scale: 1.5 }) : sc.app.kid({ x: W / 2, y: 975, scale: 0.95 }), n = [4, 6, 8][lv]; return {
           kid, n, release() { sc.after(0.6, () => { sfx.inhale(); kid.play('sneeze', { at: () => { const m = kid.at('mouth'); sc.burst(m.x, m.y, 20, { kind: 'bubble', color: '#BFE6F5', speed: 900, size: 15 }); for (let i = 0; i < n; i++) sc.add(i); } }); }); },
           spawn: (i) => { const m = kid.at('mouth'), a = (i / n) * Math.PI + Math.PI + 0.2, v = rand(620, 900), col = pick(['green', 'purple', 'orange', 'blue']); return { x: m.x, y: m.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8, color: C[col], sprite: thing('germ', col), scale: rand(0.85, 1.1) }; } }; } },
     ],
   },
   {
-    id: 'magic', host: 2, color: '#6A4BA0', dark: '#3B2466',
+    id: 'magic', host: 'little', color: '#6A4BA0', dark: '#3B2466',
     room(c, W) {
       const g = c.createLinearGradient(0, 0, 0, 1000); g.addColorStop(0, '#3A2468'); g.addColorStop(1, '#7A4FA8'); c.fillStyle = g; c.fillRect(0, 0, W, 1000);
       circ(c, W * 0.8, 190, 150, 'rgba(255,240,190,.12)'); circ(c, W * 0.8, 190, 108, '#FFE9A8'); circ(c, W * 0.8 - 30, 160, 18, '#F2D585'); circ(c, W * 0.8 + 36, 220, 26, '#F2D585'); circ(c, W * 0.8 + 20, 140, 10, '#F2D585');
@@ -291,7 +294,7 @@ export const WORLDS = [
     ],
   },
   {
-    id: 'hair', host: 3, outfit: 'hair', color: '#F79A7B', dark: '#B9482F',
+    id: 'hair', host: 'mum', outfit: 'hair', color: '#F79A7B', dark: '#B9482F',
     room(c, W) {
       c.fillStyle = '#F9B08F'; c.fillRect(0, 0, W, 1000);
       for (let y = 0, r = 0; y < 760; y += 74, r++) for (let x = (r % 2) * 74; x < W + 80; x += 148) circ(c, x, y, 15, '#F6A17D');
@@ -307,18 +310,18 @@ export const WORLDS = [
       { id: 'wash', play: Rub, rounds: 2, icon: (c) => { put(c, thing('bottle'), 44, 0, { scale: 0.95 }); for (const [x, y, r] of [[-50, 30, 38], [-20, 54, 30], [-70, -6, 24], [-34, -36, 18]]) circ(c, x, y, r, '#fff'); }, round: washRound },
       { id: 'bows', play: Match, icon: (c) => { put(c, thing('bow', 'pink'), 0, -34, { scale: 0.85 }); put(c, thing('bow', 'green'), 0, 44, { scale: 0.85 }); },
         round(lv, sc) {
-          const cs = colors([2, 3, 3][lv]), xs = spread(cs.length, 60, W - 60), ix = scramble(cs), kids = cs.map((k, i) => sc.app.kid({ x: xs[i], y: 975, scale: 0.82, next: i, palette: { hair: C[k], top: C[k] } }));
+          const cs = colors([2, 3, 3][lv]), xs = spread(cs.length, 60, W - 60), ix = scramble(cs), kids = cs.map((k, i) => sc.app.kid({ x: xs[i], y: 975, head: 0.95, next: i, palette: { hair: C[k], top: C[k] } }));
           return { kids, targets: cs.map((k, i) => ({ key: k, x: 0, y: 0, r: 190, stick: 0.8, pos: () => kids[i].at('hairTop'), drop: [0, 30], draw: () => {} })), items: ix.map((k, i) => ({ key: k, x: spread(cs.length, 200, W - 200)[i], y: 215, sprite: thing('bow', k), scale: 1.1 })), onDone: () => kids.forEach((k) => k.play('cheer')) };
         } },
       { id: 'hats', play: Match, icon: (c) => { put(c, thing('hat0', 'blue'), -46, 34, { scale: 0.5 }); put(c, thing('hat0', 'blue'), 32, 6, { scale: 0.92 }); },
         round(lv, sc) {
-          const n = lv ? 3 : 2, set = shuffle(lv ? sizes : [sizes[0], sizes[2]]), hat = 'hat' + lv, col = pick(KEYS), xs = spread(n, 60, W - 60), kids = set.map(([, s], i) => sc.app.kid({ x: xs[i], y: 978, scale: s * 0.72, next: i }));
+          const n = lv ? 3 : 2, set = shuffle(lv ? hatSizes : [hatSizes[0], hatSizes[2]]), hat = 'hat' + lv, col = pick(KEYS), xs = spread(n, 60, W - 60), kids = set.map(([k, s], i) => sc.app.kid({ x: xs[i], y: 978, head: s * 0.86, who: { s: 'little', m: 'big', l: lv === 1 ? 'mum' : 'dad' }[k] }));
           return { kids, targets: set.map(([k, s], i) => ({ key: k, x: 0, y: 0, r: 150 + 40 * s, stick: s * 1.02, pos: () => kids[i].at('hairTop'), drop: [0, -8 * s], draw: () => {} })), items: scramble(set).map(([k, s], i) => ({ key: k, x: spread(n, 200, W - 200)[i], y: 215, sprite: thing(hat, col), scale: s * 1.02 })), onDone: () => kids.forEach((k) => k.play('cheer')) };
         } },
     ],
   },
   {
-    id: 'face', host: 0, color: '#3F6FD1', dark: '#24407F',
+    id: 'face', host: 'dad', color: '#3F6FD1', dark: '#24407F',
     room(c, W) {
       c.fillStyle = '#3F6FD1'; c.fillRect(0, 0, W, 1000);
       const n = 12; for (let i = 0; i < n; i++) { if (i % 2) continue; const a = (i / n) * W * 1.5 - W * 0.25, b = ((i + 1) / n) * W * 1.5 - W * 0.25; fill(c, `M${W / 2},-160L${b},820L${a},820Z`, '#5A87E0'); }
@@ -334,7 +337,7 @@ export const WORLDS = [
     ],
   },
   {
-    id: 'craft', host: 0, color: '#FFD36B', dark: '#B8741A',
+    id: 'craft', pets: true, color: '#FFD36B', dark: '#B8741A',
     room(c, W) {
       c.fillStyle = '#FFDF8F'; c.fillRect(0, 0, W, 1000);
       c.strokeStyle = 'rgba(200,130,30,.16)'; c.lineWidth = 4; for (let y = 50; y < 1000; y += 74) { c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W * 0.3, y + 34, W * 0.6, y - 34, W, y + 10); c.stroke(); }
@@ -368,7 +371,7 @@ export const WORLDS = [
       { id: 'bears', play: Match, icon: (c) => { put(c, thing('house3', 'pink', 1), 24, -6, { scale: 1 }); put(c, thing('bear', 'orange', 1), -50, 40, { scale: 0.55 }); },
         round(lv, sc) { const n = lv ? 3 : 2, set = shuffle(lv ? sizes : [sizes[0], sizes[2]]), hc = colors(n), xs = spread(n, 330, W - 40), bc = pick(['brown', 'orange', 'pink']); return { tray: true, kid: stand(sc.app), targets: set.map(([k, s], i) => ({ key: k, x: xs[i], y: 890 - 95 * s * 1.35, r: 130 + 30 * s, scale: s * 1.35, sprite: thing('house3', hc[i], 1), drop: [0, 35 * s], stick: s * 0.52 })), items: scramble(set).map(([k, s], i) => ({ key: k, x: spread(n, 170, W - 170)[i], y: 295, sprite: thing('bear', bc, 1), scale: s * 1.1 })) }; } },
       { id: 'balloons', play: Pop, count: true, fxKind: 'confetti', icon: (c) => { put(c, thing('balloon', 'red'), -36, 4, { scale: 0.85, rot: -0.15 }); put(c, thing('balloon', 'blue'), 38, -14, { scale: 0.85, rot: 0.15 }); },
-        round: (lv, sc) => { const n = [5, 7, 10][lv]; return { n, rise: true, kid: sc.app.kid({ x: W / 2, y: 975, scale: 0.7 }), spawn: () => { const col = pick(KEYS); return { x: rand(150, W - 150), y: H + rand(80, 420), vx: 0, vy: -rand(120, 190), color: C[col], sprite: thing('balloon', col), scale: rand(1.05, 1.4) }; } }; } },
+        round: (lv, sc) => { const n = [5, 7, 10][lv]; return { n, rise: true, kid: lv === 1 ? sc.app.pet({ who: 'cat', x: W / 2, y: 965, scale: 1.2 }) : sc.app.kid({ x: W / 2, y: 975, scale: 0.7 }), spawn: () => { const col = pick(KEYS); return { x: rand(150, W - 150), y: H + rand(80, 420), vx: 0, vy: -rand(120, 190), color: C[col], sprite: thing('balloon', col), scale: rand(1.05, 1.4) }; } }; } },
     ],
   },
 ];
