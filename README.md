@@ -11,7 +11,7 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 - `js/bite.js`: the biting mouse: press teeth until it snaps shut.
 - `js/pets.js`: the pets' own world: scooping poop, catching flying pets, and helping a scared pet jump onto a train.
 - `js/trains.js`: the train world, for the youngest: tapping trains on many tracks, bears on board, and the big train itself.
-- `js/games.js`: the five ways to play (Match, Follow, Maze, Rub, Pop). The harder mazes are in `js/mazes.js`.
+- `js/games.js`: the five ways to play (Match, Follow, Maze, Rub, Pop).
 - `js/doctor.js`: treat the patient: the illnesses (CASES), what each tool does (STEPS), and how people and pets look ill.
 - `js/tools.js`: the doctor's bag and its nine tools.
 - `js/routine.js`: the family's morning and evening (shaving, teeth, hair), games of a few steps on one big face. `js/bathroom.js`: the room, its tools and the hair box.
