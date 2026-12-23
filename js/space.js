@@ -452,8 +452,9 @@ export class Mix extends Mixing {
 export class Paintwork extends Mixing {
   hintAfter = 6;
   setup() {
-    this.needed = 1; this.bowl(['R', 'Y', 'B', 'W', 'K'], Math.max(600, W * 0.46), 3);
-    this.ship = new Ship(this.app, Math.min(W - 215, W * 0.83), 560, 1.12, {}, { next: 0 }); this.kids = [this.ship.kid];
+    this.needed = 1; this.bowl(['R', 'Y', 'B', 'W', 'K'], Math.max(590, W * 0.45), 3);
+    const s = clamp((W - this.b.x - 235) / 440, 0.84, 1.12); // the fins stay clear of the bowl
+    this.ship = new Ship(this.app, W - 20 - 220 * s, 560 + (1.12 - s) * 240, s, {}, { next: 0 }); this.kids = [this.ship.kid];
     this.brush = null; this.gone = false; this.pulse = {};
     this.ok = { x: this.b.x, y: 250, r: 84 };
   }
@@ -468,8 +469,9 @@ export class Paintwork extends Mixing {
     if (this.grab(p)) return;
     if (this.part(p)) { sfx.squeak(); this.b.hop = 0; this.tween(this.b, { hop: 1 }, 0.5, ease.lin, () => { this.b.hop = 0; }); } // paint first
   }
-  move(p) { if (this.brush?.id === p.id) { this.brush.x = p.x; this.brush.y = p.y; this.dab(p); } else super.move(p); }
-  up(p) { if (this.brush?.id === p.id) this.brush = null; else super.up(p); }
+  move(p) { if (this.brush?.id === p.id) { const b = this.brush; b.x = p.x; b.y = p.y; if (this.part(p)) b.last = { x: p.x, y: p.y }; } else super.move(p); }
+  up(p) { if (this.brush?.id === p.id) { const b = this.brush; this.dab(this.part(b) ? b : b.last ?? b); this.brush = null; /* slid past the rocket: the last part it touched */ } else super.up(p); }
+  /** Paints where the brush comes down and where it is lifted, not everything it passes on the way. */
   dab(p) {
     const k = this.part(p); if (!k || this.ship.cols[k] === this.made) return;
     this.used = true; this.ship.cols[k] = this.made; const q = this.spot(k); sfx.splash(); sfx.note(Object.values(this.ship.cols).length + 2); this.burst(q.x, q.y, 14, { kind: 'dot', color: this.made, speed: 380, size: 14 }); this.ship.kid.play('nod');
@@ -485,7 +487,7 @@ export class Paintwork extends Mixing {
     if (this.gone || this.falling.length) return null;
     if (this.full) return [{ x: this.ok.x, y: this.ok.y }];
     const todo = Object.keys(PARTS).filter((k) => !this.ship.cols[k]);
-    if (this.made) { const q = this.spot(todo[0]); if (this.drops.length > 1 || todo.length < 5) return [{ x: this.b.x, y: this.b.y }, q]; }
+    if (this.made) { const q = this.spot(todo[0]); if (this.drops.length > 1 || todo.length < 5) return [q]; }
     if (this.drops.length > 1) return this.stirHint();
     if (this.made && this.drops.length === 1) return this.potHint('R');
     return this.potHint('Y');

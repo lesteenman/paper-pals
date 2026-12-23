@@ -5,6 +5,7 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 
 - `js/worlds.js`: the six worlds and 31 games. A new reskin is one entry in a `games` list.
 - `js/paint.js`: face paint and make-up: the DESIGNS, the MAKEUP, the free painting game, and tapping who gets painted. `js/close.js`: drawing on a face close up.
+- `js/space.js`: the space world, the harder games: numbers in order (Countdown, Stars), the missing number (Gap), mixing paint (Mix, Paintwork). `mix()` says what colour two or three paints make; `SKY` holds the star pictures.
 - `js/bite.js`: the biting mouse: press teeth until it snaps shut.
 - `js/games.js`: the five ways to play (Match, Follow, Maze, Rub, Pop).
 - `js/doctor.js`: treat the patient: the illnesses (CASES), what each tool does (STEPS), and how people and pets look ill.
