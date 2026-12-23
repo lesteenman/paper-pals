@@ -4,6 +4,7 @@ import { W, H, TAU, Track, lerp, rand, pick, shuffle, scramble, clamp } from './
 import { C, KEYS, shade, fill, line, circ, oval, box, paper, put, silhouette, starPath, face } from './art.js';
 import { thing, shapeSticker, SHAPES, SHAPE_COLOR, dress } from './props.js';
 import { Match, Follow, Maze, Rub, Pop, dots } from './games.js';
+import { patients, keys } from './mazes.js';
 import { sfx } from './audio.js';
 import { closeUp, glue, rel } from './close.js';
 import { paintRound, makeupRound, Free } from './paint.js';
@@ -251,6 +252,7 @@ export const WORLDS = [
       { id: 'ambulance', play: Maze, icon: (c) => { line(c, 'M-110,40L110,40', '#5C5570', 60); c.setLineDash([18, 20]); line(c, 'M-110,54L110,54', '#fff', 6); c.setLineDash([]); put(c, thing('ambulance'), 0, 0, { scale: 1 }); },
         round: (lv) => ({ cols: [4, 5, 6][lv], rows: [2, 3, 4][lv], skin: { floor: '#6B647D', edge: '#E9E2D0', dash: '#FFE9A8' }, goal: thing('hospital'), hero: (c, dir) => put(c, thing('ambulance'), 0, 0, { scale: 1.05, sx: dir }) }),
         bg: '#7CC36A' },
+      patients,
       { id: 'germs', play: Pop, count: true, icon: (c) => { put(c, thing('germ', 'green'), -28, 18, { scale: 0.85 }); put(c, thing('germ', 'purple'), 48, -34, { scale: 0.62 }); },
         round: (lv, sc) => { const kid = lv === 1 ? sc.app.pet({ who: 'dog', x: W / 2, y: 965, scale: 1.5 }) : sc.app.kid({ x: W / 2, y: 975, scale: 0.95 }), n = [4, 6, 8][lv]; return {
           kid, n, release() { sc.after(0.6, () => { sfx.inhale(); kid.play('sneeze', { at: () => { const m = kid.at('mouth'); sc.burst(m.x, m.y, 20, { kind: 'bubble', color: '#BFE6F5', speed: 900, size: 15 }); for (let i = 0; i < n; i++) sc.add(i); } }); }); },
@@ -274,6 +276,7 @@ export const WORLDS = [
       { id: 'wand', play: Follow, icon: (c) => { fill(c, starPath(74), 'rgba(255,230,128,.4)'); c.setLineDash([2, 22]); line(c, starPath(86), '#FFE680', 12); c.setLineDash([]); put(c, thing('wand'), 30, 30, { scale: 0.9 }); }, round: shapeGame([['heart', 'circle', 'moon'], ['cloud', 'fish', 'egg'], ['star']], true) },
       { id: 'castle', play: Maze, icon: (c) => { put(c, thing('door'), 42, 0, { scale: 0.95 }); put(c, thing('ghost'), -46, 14, { scale: 0.85 }); },
         round: (lv) => ({ cols: [4, 5, 6][lv], rows: [2, 3, 4][lv], skin: { floor: '#B9A4DC', edge: '#2A1748' }, goal: thing('door'), hero: (c, dir, s) => put(c, thing('ghost'), 0, Math.sin(s.t * 4) * 5, { scale: 1.05, sx: dir }) }), bg: '#4A2F78' },
+      keys,
     ],
   },
   {

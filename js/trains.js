@@ -3,6 +3,7 @@ import { W, EDGE, TAU, clamp, lerp, rand, pick, shuffle, ease } from './core.js'
 import { C, KEYS, shade, fill, line, circ, box, paper, put, sprite, face } from './art.js';
 import { thing, SHAPES } from './props.js';
 import { Play, Match, Maze } from './games.js';
+import { longtrain } from './mazes.js';
 import { sfx, sayNumber } from './audio.js';
 import { Tally, foundMark } from './tally.js';
 import { Spot, spotIcon } from './spot.js';
@@ -157,5 +158,6 @@ export const trainsWorld = (drive) => ({
     { id: 'board', play: Match, icon: (c) => { put(c, thing('bear', 'green', 0.62), 0, -26, { scale: 1.25 }); put(c, thing('wagon', 'green'), 0, 40, { scale: 1.35 }); }, round: boardRound },
     { id: 'railmaze', play: Maze, icon: (c) => { line(c, 'M-110,54L30,54L30,-110', '#A5683F', 50); line(c, 'M-110,54L30,54L30,-110', '#D9C7A6', 34); put(c, thing('station'), 34, -30, { scale: 0.7 }); put(c, thing('engine', 'blue'), -46, 40, { scale: 0.62 }); },
       round: (lv) => { const col = pick(KEYS); return { cols: [4, 5, 6][lv], rows: [2, 3, 4][lv], skin: { floor: '#D9C7A6', edge: '#8C5A3C', dash: '#6E6680' }, goal: thing('station'), hero: (c, dir) => put(c, thing('engine', col), 0, 0, { scale: 1.05, sx: dir }) }; }, bg: '#8CCB6A' },
+    longtrain,
   ],
 });

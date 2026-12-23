@@ -10,6 +10,7 @@ import { W, H, TAU, clamp, lerp, rand, pick, shuffle, scramble, dist, ease } fro
 import { C, shade, fill, line, circ, oval, box, paper, put, sprite, starPath, face } from './art.js';
 import { thing } from './props.js';
 import { Play, Match } from './games.js';
+import { rescue } from './mazes.js';
 import { sfx, sayNumber } from './audio.js';
 
 const range = (a, b) => Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => a + i * Math.sign(b - a || 1));
@@ -504,6 +505,7 @@ export const SPACE = {
     { id: 'countdown', play: Countdown, round: () => ({}), icon: (c) => { at(c, -50, 6, 0.3, () => { rocketArt(c, { nose: C.red, body: C.white, band: C.yellow, finL: C.red, finR: C.red }); circ(c, 0, -48, 62, '#77738C'); circ(c, 0, -48, 48, '#BFE3F2'); }); [3, 2, 1].forEach((n, i) => num(c, n, [34, 50, 34][i], (i - 1) * 60, 0.5, C.white, 24)); } },
     { id: 'stars', play: Stars, round: () => ({}), icon: (c) => { line(c, 'M-62,46L-34,-46L48,-40', '#FFE680', 9); c.setLineDash([2, 17]); line(c, 'M48,-40L56,50', '#FFE680', 8); c.setLineDash([]); [[-62, 46], [-34, -46], [48, -40], [56, 50]].forEach(([x, y], i) => put(c, starNum(i + 1, i < 3), x, y, { scale: 0.52, lift: 4 })); } },
     { id: 'gap', play: Gap, round: () => ({}), icon: (c) => { put(c, wagon(4, C.green), -70, 14, { scale: 0.62 }); put(c, wagon(0, C.orange), 34, 14, { scale: 0.62 }); put(c, plate(5, C.blue), 38, -56, { scale: 0.62, rot: 0.12 }); } },
+    rescue,
     { id: 'mix', play: Mix, round: () => ({}), icon: (c) => { at(c, -46, -42, 0.95, () => { line(c, DROP, '#FFFDF6', 14); fill(c, DROP, C.red); }); at(c, 46, -42, 0.95, () => { line(c, DROP, '#FFFDF6', 14); fill(c, DROP, C.yellow); }); at(c, 0, 46, 0.3, () => { oval(c, 0, 0, 260, 130, '#FFFDF6'); oval(c, 0, 4, 226, 104, C.orange); }); } },
     { id: 'paintwork', play: Paintwork, rounds: 1, round: () => ({}), icon: (c) => { at(c, -14, 12, 0.34, () => { rocketArt(c, { nose: C.purple, body: '#93C6F2', band: C.orange, finL: C.green, finR: C.pink }); circ(c, 0, -48, 62, '#77738C'); circ(c, 0, -48, 48, '#fff'); }, 0.15); put(c, thing('brush', 'purple'), 56, 30, { scale: 0.85 }); } },
   ],

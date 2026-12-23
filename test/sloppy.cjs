@@ -15,9 +15,10 @@ const { chromium } = require('playwright');
       sc.round = n % sc.rounds; sc.begin();
       const r0 = sc.round, done = () => sc.over || sc.round !== r0; // a long gesture can outlast the cheering
       try {
-        while (t < 2400 && !won) {
+        while (t < 7200 && !won) {
           const h = sc.hint(); if (!h) { stage.frame(1 / 60); t++; won = done(); continue; }
-          const id = 9, a = h[0], drop = sc.items && !sc.st?.cells, side = drop ? 0 : (n % 2 ? 1 : -1) * (15 + 12 * (n % 5)), slow = 6 + (n % 3) * 12; sc._down({ id, x: a.x, y: a.y });
+          // In a maze: just outside the road, but not in the next one.
+          const id = 9, a = h[0], drop = sc.items && !sc.st?.cells, side = drop ? 0 : (n % 2 ? 1 : -1) * Math.min(15 + 12 * (n % 5), sc.stops ? sc.size * 0.42 : 99), slow = 6 + (n % 3) * 12; sc._down({ id, x: a.x, y: a.y });
           for (let i = 1; i < h.length; i++) {
             const u = h[i - 1], v = h[i], d = Math.hypot(v.x - u.x, v.y - u.y) || 1, m = Math.ceil(d / slow);
             const over = i === h.length - 1 && !drop ? 160 : 0; // slide on past the last point
