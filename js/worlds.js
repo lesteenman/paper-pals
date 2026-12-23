@@ -5,6 +5,8 @@ import { C, KEYS, shade, fill, line, circ, oval, box, paper, put, silhouette, st
 import { thing, shapeSticker, SHAPES, SHAPE_COLOR, dress } from './props.js';
 import { Match, Follow, Maze, Rub, Pop, dots } from './games.js';
 import { sfx } from './audio.js';
+import { Doctor } from './doctor.js';
+import { bag, tool } from './tools.js';
 
 // ---- layout helpers
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
@@ -230,6 +232,7 @@ export const WORLDS = [
       floor(c, W, 700, '#5FB3A6'); c.fillStyle = 'rgba(255,255,255,.14)'; for (let i = 0; i < 14; i++) oval(c, ((i * 257) % W) + 40, 760 + ((i * 97) % 220), 50, 12, 'rgba(255,255,255,.14)');
     },
     games: [
+      { id: 'checkup', play: Doctor, rounds: 2, icon: (c) => { put(c, bag(), 4, 22, { scale: 0.6 }); put(c, tool('thermometer', 0.8), -44, -58, { scale: 0.5, rot: 0.7 }); } },
       { id: 'plasters', play: Match, spray: { kind: 'star', color: '#fff', speed: 300, size: 14 }, icon: (c) => { put(c, thing('plaster', 'pink'), 0, -22, { scale: 0.95 }); put(c, thing('plaster', 'blue'), 6, 38, { scale: 0.95 }); },
         round(lv, sc) {
           const kid = sc.app.kid({ x: W / 2, y: 975, scale: 1.25 }), where = [['cheekL', 'kneeR'], ['elbowL', 'cheekR', 'kneeL'], ['cheekL', 'elbowR', 'cheekR', 'kneeL']][lv], cs = colors(where.length), side = scramble(cs);
