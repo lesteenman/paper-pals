@@ -1,9 +1,10 @@
 // Writing small letters: trace a few different ones every time, or the name of someone in the family.
 // The shapes are plain print, in the order and direction children learn to write them.
 import { W, TAU, Track, clamp, dist, lerp, shuffle, ease } from './core.js';
-import { C, shade, fill, line, circ, box } from './art.js';
+import { C, shade, fill, line, circ, box, put } from './art.js';
 import { Follow, Play } from './games.js';
-import { sfx } from './audio.js';
+import { sfx, sayWord } from './audio.js';
+import { WORDS, picture } from './words.js';
 import { Ship, SPACE } from './space.js';
 
 /** The name game: who is who, in the order of the first screen. */
@@ -99,17 +100,29 @@ class Write extends Follow {
 
 // ---- a few letters, others every time
 const ago = { get() { try { return JSON.parse(localStorage.getItem('letters')) ?? []; } catch { return []; } }, set(v) { try { localStorage.setItem('letters', JSON.stringify(v)); } catch { /* then they may come back sooner */ } } };
-/** The letters of this game: none of the last twenty. */
+const RARE = ['c', 'q', 'x', 'y']; // hardly any words for a child, so at most one of these in a game
+/** The letters of this game: none of the last sixteen. */
 function draw(n) {
-  const old = ago.get(), all = Object.keys(LETTERS), some = shuffle(all.filter((l) => !old.includes(l))).slice(0, n);
-  ago.set([...old, ...some].slice(-20)); return some;
+  const old = ago.get().slice(-16), free = shuffle(Object.keys(LETTERS).filter((l) => !old.includes(l))), rare = free.find((l) => RARE.includes(l));
+  const some = free.filter((l) => l === rare || !RARE.includes(l)).slice(0, n);
+  ago.set([...old, ...some].slice(-16)); return some;
 }
 export class Letters extends Write {
   setup() {
     this.set ??= draw(this.rounds);
     const ch = this.set[this.round], tall = /[bdfhklt]/.test(ch), tail = /[gjpqy]/.test(ch), s = tall && !tail ? 2.9 : 3.1;
-    this.pause = 1.9; this.done = null;
-    this.write(ch, { x: W / 2 + 110, y: tall ? 800 : tail ? 540 : 690, s, kid: this.app.kid({ x: 125, y: 965, scale: 0.66, host: true }) });
+    this.pause = 2.4; this.ch = ch; this.pic = { x: Math.min(W - 150, W / 2 + 10 + (LETTERS[ch].w * s) / 2 + 300), y: 470, born: 0, hop: 0 };
+    this.after(0.35, () => { this.tween(this.pic, { born: 1 }, 0.5, ease.back); sfx.pop(); });
+    this.done = () => { this.after(0.5, () => this.show()); return 0.8; };
+    this.write(ch, { x: W / 2 + 10, y: tall ? 800 : tail ? 540 : 690, s, kid: this.app.kid({ x: 125, y: 965, scale: 0.66, host: true }) });
+  }
+  /** The picture hops and its word is spoken. */
+  show() { sayWord(WORDS[this.ch][0]); this.pic.hop = 0; this.tween(this.pic, { hop: 1 }, 0.9, ease.lin, () => { this.pic.hop = 0; }); this.burst(this.pic.x, this.pic.y, 12, { kind: 'star', color: [C.yellow, '#fff'], speed: 380, size: 15 }); }
+  down(p) { if (dist(p.x, p.y, this.pic.x, this.pic.y) < 115) { sfx.boing(); this.show(); } else super.down(p); }
+  draw(c) {
+    super.draw(c);
+    const q = this.pic, h = Math.abs(Math.sin(q.hop * TAU)) * 50; if (q.born <= 0) return;
+    put(c, picture(this.ch), q.x, q.y - h, { scale: 1.45 * q.born, rot: Math.sin(this.t * 1.8) * 0.05, lift: 12 + h * 0.3 });
   }
 }
 

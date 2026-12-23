@@ -96,3 +96,10 @@ export function sayNumber(n) {
     s.speak(u);
   } catch { /* counting is a bonus */ }
 }
+/** Says a Dutch word, but only with a Dutch voice: any other would teach it wrong. */
+export function sayWord(word) {
+  const s = globalThis.speechSynthesis, v = s?.getVoices().find((q) => /^nl\b|^nl_/i.test(q.lang));
+  if (audio.muted || !v) return;
+  try { const u = new SpeechSynthesisUtterance(word); u.voice = v; u.lang = v.lang; u.rate = 0.85; u.pitch = 1.2; s.cancel(); s.speak(u); } catch { /* the picture says it too */ }
+}
+try { globalThis.speechSynthesis?.getVoices(); } catch { /* asking early makes the browser load its voices */ }
