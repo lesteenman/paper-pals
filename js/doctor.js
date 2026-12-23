@@ -7,6 +7,7 @@ import { sfx } from './audio.js';
 import { C, circ, line, fill, box, oval, paper, put, Backdrop } from './art.js';
 import { thing, SHAPES } from './props.js';
 import { Play } from './games.js';
+import { Meter } from './meter.js';
 import { FAMILY, PETS, Character, Pet } from './character.js';
 import { TIP, tool, bag, paw, cloth } from './tools.js';
 
@@ -113,7 +114,7 @@ export class Doctor extends Play {
     this.patient = pet ? new PetPatient(next('pets', () => shuffle(PETS)), x) : new PersonPatient(next('people', () => shuffle(FAMILY)), x);
     this.kid = this.patient.who; this.pet = pet; this.kind = nextCase();
     this.steps = CASES[this.kind]; this.at = 0; this.h = 0; this.seen = 0; this.mode = 'bag'; this.k = 0; this.held = null; this.view = 0; this.bub = 0;
-    this.patient.colour(0);
+    this.patient.colour(0); this.meter = new Meter();
     this.sores = [0, 0, 0]; this.wrapped = 0; this.fever = 1; this.germ = { on: false, k: 0 }; this.germCol = pick(['green', 'purple']); this.pose();
     // Two columns of tools on the mat, with the bag in the last place.
     this.mat = { x: Math.max(this.px + 290, W * 0.55), y: 196, h: 780 }; this.mat.w = W - 24 - this.mat.x; this.size = clamp(this.mat.w / 520, 0.95, 1.2);
@@ -176,7 +177,7 @@ export class Doctor extends Play {
   sorePts() { return this.patient.sores(); }
   dock() {
     const o = this.cur;
-    o.state = 'use'; this.k = 0; this.beatT = 0; this.mode = 'busy'; sfx.yes(); this.kid.stop();
+    o.state = 'use'; this.k = 0; this.meter.start(); this.beatT = 0; this.mode = 'busy'; sfx.yes(); this.kid.stop();
     this.tween(o, { lift: 0, rot: 0 }, 0.2);
     this.docked = 0; this.tween(this, { docked: 1, bub: 0 }, 0.22, ease.out, () => { this.mode = this.step.how; this.idle = 1.5; });
     if (this.steps[this.at] === 'otoscope') this.after(0.3, () => this.tween(this, { view: 1 }, 0.5, ease.back));
@@ -188,6 +189,7 @@ export class Doctor extends Play {
   }
   done() {
     const o = this.cur, name = o.name;
+    if (this.mode === 'rub') { const s = name === 'cream' ? this.patient.spot('nose') : this.target(); this.meter.tick(s.x, s.y); }
     this.mode = 'busy'; this.held = null; this.at++;
     if (name === 'otoscope') { this.germ.on = true; this.tween(this, { view: 0 }, 0.3); this.tween(this.germ, { k: 1 }, 0.5, ease.back); }
     const h = this.at / this.steps.length;
@@ -206,7 +208,7 @@ export class Doctor extends Play {
     this.patient.pose(this.h, { fever: this.fever, mouth: u === 'stick' ? 'aah' : u === 'thermometer' || u === 'bottle' ? 'ooh' : null });
   }
   update(dt) {
-    this.pose(); this.kid.lookAt(this.over ? null : this.held ? this.held.o : null);
+    this.meter.update(dt); this.pose(); this.kid.lookAt(this.over ? null : this.held ? this.held.o : null);
     const f = this.held, o = this.cur;
     if (f?.o.state === 'held') {
       const q = f.o, k = Math.min(1, dt * 26), nx = lerp(q.x, f.x + f.ox * 0.5, k), ny = lerp(q.y, f.y + f.oy * 0.5 - 20, k);
@@ -331,6 +333,8 @@ export class Doctor extends Play {
     for (const o of this.tools) if (o.state !== 'packed' && o.state !== 'use') show(o);
     if (this.view > 0.01) this.inside(c);
     if (this.cur?.state === 'use') show(this.cur);
+    if (this.mode === 'rub' || this.meter.ticking) this.meter.draw(c, m.x + 190, 104, this.k, 260);
+    this.meter.drawTick(c);
     if (this.bub > 0.01 && this.mode === 'pick') { // "I need this one"
       const x = m.x + 40, y = 104, f = this.patient.spot('forehead'), k = this.bub;
       circ(c, lerp(f.x, x, 0.62), lerp(f.y - 90, y, 0.62), 13 * k, '#FFFDF6'); circ(c, lerp(f.x, x, 0.76), lerp(f.y - 90, y, 0.8), 19 * k, '#FFFDF6');

@@ -16,6 +16,7 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 - `js/doctor.js`: treat the patient: the illnesses (CASES), what each tool does (STEPS), and how people and pets look ill.
 - `js/tools.js`: the doctor's bag and its nine tools.
 - `js/routine.js`: the family's morning and evening (shaving, teeth, hair), games of a few steps on one big face. `js/bathroom.js`: the room, its tools and the hair box.
+- `js/meter.js`: the bar and the big tick that show how far a rubbing or spraying step is, and when it's done. Use it for every such step.
 - `js/props.js`: every object that can be dragged, filled or driven.
 - `js/character.js`: the family (`FAMILY`), the cat and dog (`PETS`) and four invented kids (`CAST`, unused). Replace this file to swap them. `app.kid` and `app.pet` in `js/main.js` choose who appears; `host` in `js/worlds.js` is the regular of each world.
 - `js/main.js`: home screen, menus, party. `js/core.js`: stage, touch, animation. `js/audio.js`: sounds.
@@ -24,5 +25,6 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 Tests: serve the folder on port 8123, then `node test/play.cjs OUTDIR 1280 800` plays every game to the end;
 add `monkey` for random multi-finger mashing first. `test/back.cjs` checks the back gesture. `test/screens.cjs` takes screenshots.
 - `test/family.cjs` presses every button and everyone in the family game, then mashes at random.
+- `test/teeth.cjs` checks the ways to get toothpaste on the brush.
 - `test/sloppy.cjs` drags beside the line and past the goal, like small fingers do. `test/rescue.cjs` breaks a game on purpose and checks that the app recovers.
 - `test/menus.cjs` slides the menus and changes the screen size. `test/update.cjs` puts new versions online and checks when the app uses them.

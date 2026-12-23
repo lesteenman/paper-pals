@@ -10,6 +10,7 @@ import { Scene, stage, W, H, EDGE, TAU, clamp, lerp, rand, pick, dist, ease, Tra
 import { sfx, sayNumber } from './audio.js';
 import { C, circ, line, fill, starPath, box, put, sprite, silhouette, Backdrop } from './art.js';
 import { thing } from './props.js';
+import { Meter, TICK, todo } from './meter.js';
 
 export class Play extends Scene {
   /** g: the game's entry in worlds.js. exit: called with (won) when the player leaves. */
@@ -366,20 +367,22 @@ export class Maze extends Play {
 }
 
 // ------------------------------------------------------------------ Rub
-/** round() → { phases: [{ spots: [{x, y, r}], tool: sprite, snd, draw(c, spot, k), fx }], under?, over2?, kid? }  k runs 0 → 1 */
+/** round() → { phases: [{ spots: [{x, y, r}], tool: sprite, snd, draw(c, spot, k), fx }], under?, over2?, kid?, marks? }  k runs 0 → 1; marks: dots on what's still to do */
 export class Rub extends Play {
   setup(r) {
-    Object.assign(this, { kid: null, under: null, over2: null }, r);
-    this.ph = 0; this.finger = null; this.x = W * 0.82; this.y = H * 0.62; this.away = 0; this.acc = 0;
+    this.meter = new Meter();
+    Object.assign(this, { kid: null, under: null, over2: null, marks: false }, r);
+    this.ph = 0; this.pausing = false; this.finger = null; this.x = W * 0.82; this.y = H * 0.62; this.away = 0; this.acc = 0;
     for (const p of this.phases) for (const s of p.spots) { s.k = 0; s.seed = rand(9); }
   }
   get phase() { return this.phases[Math.min(this.ph, this.phases.length - 1)]; }
-  down(p) { if (this.finger) return; this.finger = { id: p.id, x: p.x, y: p.y, lx: p.x, ly: p.y }; sfx.pick(); }
+  down(p) { if (this.finger || this.pausing) return; this.finger = { id: p.id, x: p.x, y: p.y, lx: p.x, ly: p.y }; sfx.pick(); }
   move(p) { if (this.finger?.id === p.id) { this.finger.x = p.x; this.finger.y = p.y; } }
   up(p) { if (this.finger?.id === p.id) this.finger = null; }
   update(dt) {
     const f = this.finger, ph = this.phase;
-    this.x = lerp(this.x, f ? f.x : W * 0.82, Math.min(1, dt * (f ? 25 : 5))); this.y = lerp(this.y, f ? f.y : H * 0.6, Math.min(1, dt * (f ? 25 : 5)));
+    this.meter.update(dt);
+    this.x = lerp(this.x, f ? f.x : this.pausing ? W + 300 : W * 0.82, Math.min(1, dt * (f ? 25 : 5))); this.y = lerp(this.y, f ? f.y : H * 0.6, Math.min(1, dt * (f ? 25 : 5)));
     this.kid?.lookAt(f ? this : null);
     if (!f || this.ph >= this.phases.length) return;
     const d = dist(f.x, f.y, f.lx, f.ly), n = Math.max(1, Math.ceil(d / 25));
@@ -394,8 +397,13 @@ export class Rub extends Play {
     if (this.acc > 90) { this.acc = 0; sfx[ph.snd ?? 'squeak'](); this.burst(f.x, f.y, 2, ph.fx ?? { kind: 'bubble', color: '#fff', speed: 160, g: -100 }); }
     f.lx = f.x; f.ly = f.y;
     if (ph.spots.every((s) => s.k >= 1)) {
-      ph.end?.(this); this.ph++; this.finger = null;
-      if (this.ph >= this.phases.length) { sfx.sparkle(); this.after(this.finish?.(this) ?? 0.2, () => this.win()); } else { sfx.yes(); this.kid?.play('nod'); this.x = W + 150; }
+      // Clearly done: the tool leaves and a big tick appears, before the next tool or the party.
+      const avg = (k) => ph.spots.reduce((v, s) => v + s[k], 0) / ph.spots.length;
+      ph.end?.(this); this.finger = null; this.pausing = true; this.meter.tick(avg('x'), avg('y')); sfx.yes();
+      this.after(TICK, () => {
+        this.ph++; this.pausing = false; this.meter.start();
+        if (this.ph >= this.phases.length) { sfx.sparkle(); this.after(this.finish?.(this) ?? 0.2, () => this.win()); } else { this.kid?.play('nod'); this.x = W + 150; }
+      });
     }
   }
   draw(c) {
@@ -404,9 +412,11 @@ export class Rub extends Play {
     this.phases.forEach((p, i) => { if (p.show ? p.show(this.ph) : true) for (const s of p.spots) p.draw?.(c, s, s.k, this, i); });
     this.over2?.(c, this);
     if (this.ph < this.phases.length) { const w = this.finger ? 0 : Math.sin(this.t * 3) * 0.12; put(c, this.phase.tool, this.x, this.y, { scale: this.finger ? 1.1 : 1.25, rot: w, lift: this.finger ? 10 : 20 }); }
+    if (this.ph < this.phases.length) { const s = this.phase.spots; if (this.marks && !this.pausing) for (const q of s) if (q.k < 0.7) todo(c, q.x, q.y, this.t + q.seed * 0.1, 13); this.meter.draw(c, W / 2, 62, s.reduce((v, q) => v + q.k, 0) / s.length); }
+    this.meter.drawTick(c);
   }
   hint() {
-    if (this.ph >= this.phases.length) return null;
+    if (this.ph >= this.phases.length || this.pausing) return null;
     const s = this.phase.spots.find((q) => q.k < 1);
     return s && [0, 1, 0, 1, 0, 1].map((k, i) => ({ x: s.x + (k ? 50 : -50), y: s.y + (i - 3) * 8 }));
   }
