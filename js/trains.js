@@ -4,6 +4,8 @@ import { C, KEYS, shade, fill, line, circ, box, paper, put, sprite, face } from 
 import { thing, SHAPES } from './props.js';
 import { Play, Match, Maze } from './games.js';
 import { sfx, sayNumber } from './audio.js';
+import { Tally, foundMark } from './tally.js';
+import { Spot, spotIcon } from './spot.js';
 
 // ---- pictures
 const YELLOW = '#FFC93C', BLUE = '#2F5FB3';
@@ -43,10 +45,11 @@ function hills(c, w) {
 }
 
 // ------------------------------------------------------------------ Tracks
-/** Many tracks, trains on all of them. Tap a train as it rides by: it toots, and its passengers jump for joy. */
+/** One train on every track. Tap it as it rides by: it toots, gets a star, leaves for good, and its picture fills
+ *  its shadow at the top. So the busy tracks and the empty shadows both show how many are left. */
 export class Tracks extends Play {
-  setup({ rows, n, speed }) {
-    this.n = n; this.tapped = 0; this.speed = speed;
+  setup({ rows, speed }) {
+    this.n = rows; this.tapped = 0; this.speed = speed;
     this.gap = 780 / rows; this.size = clamp(this.gap / 172, 0.9, 1.35);
     this.rows = Array.from({ length: rows }, (_, i) => ({ y: 200 + this.gap * (i + 0.5), amp: rand(9, 17), f: rand(0.0035, 0.0055), ph: rand(TAU), dir: i % 2 ? -1 : 1 }));
     for (const r of this.rows) {
@@ -54,18 +57,19 @@ export class Tracks extends Play {
       for (const o of [-9, 9]) for (let x = -EDGE - 20; x <= W + EDGE + 20; x += 20) { const y = this.at(r, x).y + 50 * this.size + o; if (x === -EDGE - 20) r.rail.moveTo(x, y); else r.rail.lineTo(x, y); }
       for (let x = -EDGE; x <= W + EDGE; x += 40) { const y = this.at(r, x).y + 50 * this.size; r.ties.moveTo(x, y - 19); r.ties.lineTo(x, y + 19); }
     }
-    this.trains = [];
-    this.rows.forEach((r, i) => this.send(r, i < 2 ? rand(0, 60) : rand(150, 700)));
+    const cols = shuffle(KEYS), quick = pick([0, 1, 2]); // every train looks different, so each has its own shadow
+    this.trains = this.rows.map((r, i) => this.build(r, i, i === quick ? 'fast' : pick(['bears', 'bears', 'gems']), cols[i], i < 2 ? rand(0, 60) : rand(100, 500)));
+    this.tally = new Tally(this.trains.map((q) => ({ sp: q.cars[0].sp })));
   }
   at(r, x) { return { y: r.y + Math.sin(x * r.f + r.ph) * r.amp, a: Math.atan(Math.cos(x * r.f + r.ph) * r.amp * r.f) }; }
-  /** A new train on a track, `late` units before the edge of the screen. */
-  send(r, late = 0) {
-    const kind = pick(['bears', 'bears', 'fast', 'gems']), col = pick(KEYS), n = 2 + (Math.random() < 0.4 ? 1 : 0), s = this.size, others = shuffle(KEYS.filter((k) => k !== col));
+  /** Train i, `late` units before the edge of the screen. */
+  build(r, i, kind, col, late) {
+    const n = 2 + (Math.random() < 0.4 ? 1 : 0), s = this.size, others = shuffle(KEYS.filter((k) => k !== col));
     const cars = [{ sp: kind === 'fast' ? fast('nose') : thing('engine', col), w: kind === 'fast' ? 172 : 158, engine: true }];
     for (let i = 0; i < n; i++) cars.push(kind === 'fast' ? { sp: fast('car'), w: 172 } : { sp: thing('wagon', others[i]), w: 134, load: kind === 'bears' ? thing('bear', ['orange', 'pink', 'brown'][i], 0.6) : thing('gem', others[i + 3], 0) });
     let at = 0; for (const q of cars) { q.at = at + q.w / 2; at += q.w; }
     const len = at * s;
-    this.trains.push({ r, cars, len, x: r.dir > 0 ? -EDGE - late : W + EDGE + late, v: this.speed * rand(0.85, 1.2), hit: false, joy: 0, puff: 0 });
+    return { i, r, cars, len, x: r.dir > 0 ? -EDGE - late : W + EDGE + late, v: this.speed * rand(0.85, 1.2), hit: false, joy: 0, puff: 0 };
   }
   down(p) {
     let best = null, bd = this.gap * 0.62;
@@ -74,20 +78,21 @@ export class Tracks extends Play {
       if (p.x > a && p.x < b && d < bd) { bd = d; best = q; }
     }
     if (!best) { sfx.note((p.x / 130) | 0, 0.12); this.burst(p.x, p.y, 4, { kind: 'star', color: '#fff', speed: 220, size: 13 }); return; }
+    if (best.hit) { sfx.tap(); return; } // had that one already: no toot, no party
     sfx.toot(); best.joy = 0; this.tween(best, { joy: 1 }, 1.3, ease.lin, () => { best.joy = 0; });
-    const y = this.at(best.r, p.x).y;
-    if (best.hit) { this.burst(p.x, y - 40, 5, { kind: 'star', color: C.yellow, speed: 300, size: 14 }); return; }
+    const y = this.at(best.r, p.x).y, nose = best.x - best.r.dir * best.cars[0].at * this.size;
+    this.tally.find(this, best.i, nose, this.at(best.r, nose).y, this.size);
     best.hit = true; this.tapped++; sfx.note(this.tapped + 2); sayNumber(this.tapped);
-    this.tween(best, { v: best.v * 1.9 }, 1.2, ease.in);
+    this.tween(best, { v: best.v * 2.6 }, 1.6, ease.in);
     this.burst(p.x, y - 30, 20, { speed: 560, lift: 220 });
-    if (this.tapped >= this.n) this.after(0.7, () => this.win());
+    if (this.tapped >= this.n) this.after(1.1, () => this.win());
   }
   update(dt) {
     for (const q of this.trains.slice()) {
       q.x += q.v * q.r.dir * dt; q.puff -= dt;
       if (q.puff < 0) { q.puff = q.joy ? 0.12 : 0.5; const x = q.x - q.r.dir * 52 * this.size; if (q.cars[0].w < 170 && x > 0 && x < W) this.burst(x, this.at(q.r, x).y - 78 * this.size, 1, { kind: 'puff', color: '#fff', speed: 60, g: -160, size: 15 * this.size }); }
       const tail = q.x - q.r.dir * q.len;
-      if (q.r.dir > 0 ? tail > W + EDGE : tail < -EDGE) { this.trains.splice(this.trains.indexOf(q), 1); this.send(q.r, rand(20, 260)); }
+      if (q.r.dir > 0 ? tail > W + EDGE : tail < -EDGE) { if (q.hit) this.trains.splice(this.trains.indexOf(q), 1); else q.x = q.r.dir > 0 ? -EDGE - rand(20, 160) : W + EDGE + rand(20, 160); }
     }
   }
   draw(c) {
@@ -103,6 +108,8 @@ export class Tracks extends Play {
         c.restore();
       });
     }
+    for (const q of this.trains) if (q.hit) { const x = q.x - q.r.dir * q.cars[0].at * s; foundMark(c, x, this.at(q.r, x).y - 66 * s, this.t + q.i, 0.85 * s); }
+    this.tally.draw(c);
   }
   hint() {
     if (this.tapped >= this.n) return null;
@@ -144,7 +151,8 @@ export const trainsWorld = (drive) => ({
   id: 'trains', host: 'little', color: '#8FCDE8', dark: '#2B5FA8', room: hills,
   games: [
     { id: 'tracks', play: Tracks, icon: (c) => { for (const y of [-34, 62]) { line(c, `M-120,${y}L120,${y}`, '#6E6680', 9); for (let x = -100; x < 120; x += 34) line(c, `M${x},${y - 8}L${x},${y + 10}`, '#A5683F', 9); } put(c, thing('engine', 'red'), -22, -72, { scale: 0.66 }); put(c, fast('nose'), 20, 24, { scale: 0.68, sx: -1 }); },
-      round: (lv) => ({ rows: [4, 5, 6][lv], n: [4, 6, 8][lv], speed: [130, 150, 165][lv] }) },
+      round: (lv) => ({ rows: [4, 5, 6][lv], speed: [130, 150, 165][lv] }) },
+    { id: 'spot', play: Spot, icon: spotIcon, round: (lv) => ({ n: [4, 5, 6][lv], trains: [1, 2, 2][lv], speed: [190, 215, 240][lv] }) },
     drive,
     { id: 'board', play: Match, icon: (c) => { put(c, thing('bear', 'green', 0.62), 0, -26, { scale: 1.25 }); put(c, thing('wagon', 'green'), 0, 40, { scale: 1.35 }); }, round: boardRound },
     { id: 'railmaze', play: Maze, icon: (c) => { line(c, 'M-110,54L30,54L30,-110', '#A5683F', 50); line(c, 'M-110,54L30,54L30,-110', '#D9C7A6', 34); put(c, thing('station'), 34, -30, { scale: 0.7 }); put(c, thing('engine', 'blue'), -46, 40, { scale: 0.62 }); },

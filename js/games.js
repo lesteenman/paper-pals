@@ -45,7 +45,7 @@ export class Play extends Scene {
   _down(p) {
     this.idle = 0;
     if (p.x < 130 && p.y < 130) { this.homeId = p.id; return; }
-    if (this.over) { this.burst(p.x, p.y, 6, { kind: 'star', speed: 300, size: 16 }); sfx.note((this.t * 7) | 0, 0.15); return; }
+    if (this.over) { this.burst(p.x, p.y, 6, { kind: 'star', speed: 300, size: 16 }); sfx.note(((this.t * 7) | 0) % 10, 0.15); return; }
     this.down(p);
   }
   _move(p) { this.idle = 0; if (p.id !== this.homeId) this.move(p); }

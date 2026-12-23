@@ -83,6 +83,13 @@ export const sfx = {
   glug: () => { tone(210, { to: 430, dur: 0.12, vol: 0.28 }); noise({ dur: 0.08, vol: 0.08, f: 700 }); },
   squirt: () => noise({ dur: 0.4, vol: 0.2, f: 1400, to: 3600, q: 2, attack: 0.03 }),
   poot: () => { for (let i = 0; i < 7; i++) tone(150 - i * 7, { to: 105 - i * 6, at: i * 0.045, dur: 0.05, vol: 0.3, type: 'sawtooth' }); tone(120, { to: 190, at: 0.33, dur: 0.12, vol: 0.2, type: 'sawtooth' }); },
+  moo: () => { tone(165, { to: 205, dur: 0.25, vol: 0.2, type: 'sawtooth', attack: 0.08 }); tone(205, { to: 120, at: 0.2, dur: 0.75, vol: 0.2, type: 'sawtooth', attack: 0.05 }); },
+  baa: () => { for (let i = 0; i < 9; i++) tone(430 - i * 6, { to: 380 - i * 6, at: i * 0.065, dur: 0.07, vol: 0.14, type: 'sawtooth' }); },
+  oink: () => { for (const at of [0, 0.2]) { noise({ at, dur: 0.14, vol: 0.35, f: 420, to: 700, q: 4 }); tone(210, { to: 320, at, dur: 0.13, vol: 0.15, type: 'sawtooth' }); } },
+  quack: () => { for (const at of [0, 0.19, 0.38]) tone(560, { to: 330, at, dur: 0.14, vol: 0.17, type: 'sawtooth' }); },
+  neigh: () => { for (let i = 0; i < 11; i++) tone(980 - i * 45, { to: 860 - i * 45, at: i * 0.065, dur: 0.07, vol: 0.12, type: 'triangle' }); },
+  putt: () => { for (let i = 0; i < 6; i++) tone(120, { to: 70, at: i * 0.1, dur: 0.07, vol: 0.4, type: 'triangle' }); },
+  honk: () => { for (const at of [0, 0.22]) { tone(392, { at, dur: 0.16, vol: 0.14, type: 'triangle' }); tone(494, { at, dur: 0.16, vol: 0.14, type: 'triangle' }); } },
   toot: () => { tone(523, { dur: 0.3, vol: 0.12, type: 'triangle' }); tone(659, { dur: 0.3, vol: 0.12, type: 'triangle' }); },
 };
 
