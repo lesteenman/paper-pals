@@ -24,7 +24,7 @@ const STYLES = {
     scene: { sky: ['#8fa8ff', '#ffd3ec'], sun: '#ffe07a', cloud: '#ffffff', far: '#7fd8b4', near: '#48bd93', trunk: '#b97a4e', leaf: '#35a57f' } },
 };
 
-const HAIRS = { tousled: 'Tousled', sidepart: 'Side part', bob: 'Bob', long: 'Long', curly: 'Curly', pigtails: 'Bunches', bun: 'Top knot', wisps: 'Baby wisps', braids: 'Braided back', wavy: 'Wavy', short: 'Short, swept', shoulder: 'Shoulder length' };
+const HAIRS = { tousled: 'Tousled', sidepart: 'Side part', bob: 'Bob', long: 'Long', curly: 'Curly', pigtails: 'Bunches', bun: 'Top knot', wisps: 'Baby wisps', braids: 'Braided back', wavy: 'Wavy', short: 'Short, swept', shoulder: 'Shoulder length', loose: 'Loose', ponytail: 'Ponytail', braid: 'Side braid' };
 
 /* Invented stand-ins, not real children. */
 const KIDS = {
@@ -37,7 +37,7 @@ const KIDS = {
 };
 
 const REST = { x: 0, y: 0, rot: 0, squash: 0, hr: 0, hy: 0, turn: 0, nod: 0, aL: 16, eL: 8, aR: 16, eR: 8, frontL: 0, frontR: 0, lL: 0, lR: 0,
-  open: 1, squeeze: 0, happy: 0, lookX: 0, lookY: 0, brow: 0, tilt: 0, smile: .8, mOpen: 0, mWide: 1, nose: 1, blush: .5, swing: 0, lift: 0, wipe: 0 };
+  open: 1, squeeze: 0, happy: 0, lookX: 0, lookY: 0, brow: 0, tilt: 0, smile: .8, mOpen: 0, mWide: 1, nose: 1, blush: .5, swing: 0, lift: 0, wipe: 0, teeth: 0 };
 
 /* Tracks: [seconds, value]. Smooth between keys; a third item 'snap' accelerates into that key. */
 const ANIMS = {
@@ -139,13 +139,42 @@ function pigtail(pen, k, W, H, d) {
 function topknot(pen, k, W, H) {
   pen.fill(oval(0, -H * .28, W * .4, H * .38), k.hair, { g: [0, -H * .28, W * .42] });
   if (!pen.sil) pen.line(S(W, H, 'M -.2 -.3 C -.1 -.52 .2 -.48 .2 -.26 C .18 -.1 -.04 -.12 -.02 -.26'), W * .035, mix(k.hair, pen.s.deep, .22));
-  pen.fill(oval(0, H * .02, W * .24, H * .09), k.top, { thin: 1 });
+  pen.fill(oval(0, -H * .2, W * .33, H * .085), k.tie ?? k.top, { thin: 1 });
+}
+/* Right half of the loose hair, in head widths and heights; the left half is its mirror. */
+const LOOSE_BACK = [[0, -1.16], [.8, -1.16, 1.16, -.6, 1.14, 0], [1.14, .5, 1.26, .9, 1.22, 1.3], [1.2, 1.52, 1.02, 1.6, .84, 1.56], [.3, 1.5, .1, 1.51, 0, 1.51]];
+const LOOSE_FRONT = [[0, -1.2], [.84, -1.2, 1.18, -.72, 1.12, 0], [1.1, .5, 1.2, .9, 1.16, 1.24]];
+const LOOSE_INNER = [[1.16, 1.24], [1.1, 1.4, .98, 1.4, .92, 1.24], [.86, .8, .96, .3, .92, -.04], [.86, -.36, .5, -.66, 0, -.98]];
+function looseHair(W, H, outer, inner, tidy) {
+  const path = new Path2D(), pts = [], mess = 1 - tidy;
+  const run = (curve, step, reach, seed) => {
+    const line = [curve[0]];
+    for (let i = 1; i < curve.length; i++) { const [x0, y0] = curve[i - 1].slice(-2), [a, b, d, e, x, y] = curve[i]; for (let n = 1; n <= 40; n++) { const u = n / 40, v = 1 - u; line.push([v ** 3 * x0 + 3 * v * v * u * a + 3 * v * u * u * d + u ** 3 * x, v ** 3 * y0 + 3 * v * v * u * b + 3 * v * u * u * e + u ** 3 * y]); } }
+    let far = 0;
+    return line.map(([x, y], i) => {
+      const [px, py] = line[Math.max(0, i - 1)], [nx, ny] = line[Math.min(line.length - 1, i + 1)], dx = nx - px, dy = ny - py, L = Math.hypot(dx, dy) || 1;
+      if (i) far += Math.hypot(x - px, y - py);
+      const n = Math.floor(far / step), u = far / step - n, spike = u < .62 ? u / .62 : (1 - u) / .38, size = .55 + ((n * 7 + seed) % 5) * .13;
+      const d = mess * reach * spike * size * clamp((Math.abs(x) - .02) / .22, 0, 1); // nothing moves at the parting, so the halves always meet
+      return [x + dy / L * d, y - dx / L * d];
+    });
+  };
+  for (const m of [1, -1]) { const half = [...run(outer, .3, .34, m > 0 ? 1 : 3), ...(inner ? run(inner, .27, .26, m > 0 ? 2 : 4) : [])].map(([x, y]) => [x * m * W, y * H]); pts.push(m > 0 ? half : half.reverse()); }
+  pts.flat().forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y)); path.closePath(); return path;
+}
+function ponytail(pen, k, W, H) {
+  const h = k.hair, dk = mix(h, pen.s.deep, .3);
+  pen.fill(S(W, H, 'M -.06 .1 C -.1 -.3 .3 -.56 .74 -.4 C 1.24 -.2 1.5 .4 1.36 1.02 C 1.32 1.26 1.4 1.4 1.5 1.5 C 1.2 1.56 .96 1.36 .98 1.02 C 1 .6 .84 .24 .5 .16 C .3 .1 .1 .14 -.06 .1 Z'), h, { g: [W * .7, H * .2, W] });
+  if (!pen.sil) { pen.line(S(W, H, 'M .24 -.16 C .7 -.3 1.16 .1 1.18 .7'), W * .03, dk); pen.line(S(W, H, 'M .3 .02 C .7 -.04 1.04 .3 1.1 .9'), W * .025, dk); }
+  pen.fill(oval(W * .42, -H * .27, W * .1, H * .2, -.35), k.tie ?? k.top, { flat: 1 });
 }
 function hairBack(pen, k, W, H, q) {
   const h = k.hair, c = pen.c, g = [0, 0, W * 1.15], dk = mix(h, pen.s.deep, .22), sw = q.swing, up = q.lift;
   if (k.hairStyle === 'bob') { const a = sw * .012; pen.fill(S(W, H, `M 0 -1.16 C .8 -1.16 1.2 -.6 1.2 0 C 1.22 .4 ${1.3 + a} .7 ${1.12 + a} ${.88 - up} C .7 1.02 -.7 1.02 ${-1.12 + a} ${.88 - up} C ${-1.3 + a} .7 -1.22 .4 -1.2 0 C -1.2 -.6 -.8 -1.16 0 -1.16 Z`), dk, { g }); }
   if (k.hairStyle === 'long') { const a = sw * .02; pen.fill(S(W, H, `M 0 -1.16 C .8 -1.16 1.18 -.6 1.18 0 C 1.2 .7 ${1.42 + a} 1.1 ${1.12 + a} ${1.78 - up} C ${.7 + a} 1.98 ${-.7 + a} 1.98 ${-1.12 + a} ${1.78 - up} C ${-1.42 + a} 1.1 -1.2 .7 -1.18 0 C -1.18 -.6 -.8 -1.16 0 -1.16 Z`), dk, { g: [0, H * .5, W * 1.4] }); }
   if (k.hairStyle === 'curly') { const p = new Path2D(); for (let i = 0; i < 13; i++) { const a = (-205 + i * 230 / 12) * RAD, r = W * .33; p.moveTo(Math.cos(a) * W * 1.02 + r + sw * .2, Math.sin(a) * H * .98 - H * .08); p.arc(Math.cos(a) * W * 1.02 + sw * .2, Math.sin(a) * H * .98 - H * .08 - up * 6, r, 0, 7); } pen.fill(p, dk, { g: [0, -H * .2, W * 1.4] }); }
+  if (k.hairStyle === 'loose') pen.fill(looseHair(W, H, LOOSE_BACK, null, q.tidy ?? 1), dk, { g: [0, H * .2, W * 1.4] });
+  if (k.hairStyle === 'ponytail') { c.save(); c.translate(0, -H * .98 - up * 8); c.rotate(sw * .8 * RAD); ponytail(pen, k, W, H); c.restore(); }
   if (k.hairStyle === 'shoulder') pen.fill(S(W, H, `M 0 -1.14 C .8 -1.14 1.14 -.6 1.12 0 C 1.12 .4 1.2 .8 1.3 1.16 C 1.14 1.24 .96 1.24 .82 1.18 L -.82 1.18 C -.96 1.24 -1.14 1.24 -1.3 1.16 C -1.2 .8 -1.12 .4 -1.12 0 C -1.14 -.6 -.8 -1.14 0 -1.14 Z`), dk, { g: [0, H * .1, W * 1.3] });
   if (k.hairStyle === 'braids') { // tied back, with loose loops of the tail peeking out behind the ears
     pen.fill(S(W, H, 'M -.86 .02 C -1.2 -.14 -1.5 .06 -1.44 .38 C -1.42 .6 -1.3 .74 -1.12 .8 C -1.2 .66 -1.14 .6 -1.06 .66 C -.9 .7 -.78 .5 -.8 .3 Z'), h, { g: [-W * 1.1, H * .35, W * .4] });
@@ -174,6 +203,23 @@ function hairFront(pen, k, W, H, q) {
     for (const d of [-1, 1]) for (let i = 0; i < 7; i++) { const u = i / 6, a = lerp(-1.24, -.3, u), x = d * Math.cos(a) * .99, y = Math.sin(a) * 1.02 + .06; // a plait along each side
       for (const e of [-1, 1]) { const p = new Path2D(); p.ellipse(x * W + e * Math.cos(a) * d * W * .045, y * H + e * Math.sin(a) * H * .045, W * .1, W * .062, (d > 0 ? a + Math.PI / 2 : -a - Math.PI / 2) + e * d * .62, 0, 7); if (!pen.sil) pen.line(p, W * .022, dk); pen.fill(p, e < 0 ? mix(h, '#ffffff', .16) : h, { flat: 1 }); } }
     strand('M -.5 -.7 C -.58 -.62 -.6 -.54 -.58 -.46', h, .02); strand('M .98 .02 C 1.02 .14 .98 .24 .92 .3', h, .025); strand('M -.98 .02 C -1.03 .12 -1 .22 -.94 .3', h, .025);
+  };
+  f.loose = () => { // parted in the middle: room for clips on both sides
+    const tidy = q.tidy ?? 1;
+    pen.fill(looseHair(W, H, LOOSE_FRONT, LOOSE_INNER, tidy), h, { g });
+    strand('M 0 -.98 C .02 -1.06 0 -1.14 0 -1.19', mix(k.skin, h, .45));
+    if (tidy > .4) for (const m of [-1, 1]) { strand(`M ${m * .16} -1.02 C ${m * .56} -.84 ${m * .88} -.6 ${m * 1} -.14`); strand(`M ${m * 1.02} .1 C ${m * 1.04} .5 ${m * 1.02} .8 ${m * 1.05} 1.2`, dk, .025); }
+    if (tidy < .7) for (const m of [-1, 1]) for (const [x, y, z] of tidy < .4 ? [[.42, -.92, 1], [.78, -.66, .8], [1.02, -.1, .7], [1.04, .5, .8], [1.05, .95, .6]] : [[.78, -.66, .6], [1.04, .5, .6]]) strand(`M ${m * (x - .1 * z)} ${y} C ${m * (x - .1 * z)} ${y - .16 * z} ${m * (x + .12 * z)} ${y - .16 * z} ${m * (x + .12 * z)} ${y} C ${m * (x + .1 * z)} ${y + .1 * z} ${m * (x - .03)} ${y + .08 * z} ${m * x} ${y - .02}`, dk, .03);
+    strand('M -.3 -1.06 C -.62 -.94 -.86 -.74 -.98 -.46', hi, .06);
+    if (q.wet && !pen.sil) for (const m of [-1, 1]) for (const [x, y] of [[.5, -.98], [.9, -.6], [1.03, .1], [1.05, .62], [1.04, 1.06]].slice(0, q.wet > .7 ? 5 : 3)) { pen.fill(S(W, H, `M ${m * x} ${y - .1} C ${m * x + .07} ${y} ${m * x + .06} ${y + .08} ${m * x} ${y + .08} C ${m * x - .06} ${y + .08} ${m * x - .07} ${y} ${m * x} ${y - .1} Z`), '#a9def5', { flat: 1 }); }
+  };
+  f.ponytail = () => f.bun();
+  f.braid = () => { // swept to one side, plait over the shoulder
+    f.bun();
+    for (let i = 9; i >= 0; i--) { const y = -.04 + i * .19, x = 1.02 - Math.sin(i / 9 * 1.6) * .2, z = 1 - i * .045;
+      for (const e of [1, -1]) { const p = new Path2D(); p.ellipse((x + e * .085 * z) * W, y * H, W * .165 * z, H * .105 * z, e * -.62, 0, 7); if (!pen.sil) pen.line(p, W * .026, dk); pen.fill(p, e < 0 ? mix(h, '#ffffff', .12) : h, { flat: 1 }); } }
+    pen.fill(S(W, H, 'M .74 1.76 C .7 1.94 .76 2.06 .84 2.12 C .92 2.04 .96 1.92 .92 1.76 Z'), h, { flat: 1 });
+    pen.fill(oval(W * .83, H * 1.76, W * .13, H * .06), k.tie ?? k.top, { flat: 1 });
   };
   f.short = () => { // short back and sides, front swept up and across
     pen.fill(S(W, H, `M -1.05 .04 C -1.12 -.3 -1.12 -.62 -.98 -.86 C -.82 -1.16 -.46 -1.34 -.02 -1.34 C .4 -1.36 .8 -1.22 .97 -.88 C 1.1 -.62 1.12 -.3 1.05 .04 C 1.01 -.06 .98 -.2 .94 -.34 C .9 -.5 .84 -.6 .74 -.68 C .5 -.66 .2 -.68 -.06 -.76 C -.24 -.82 -.38 -.86 -.5 -.88 C -.6 -.76 -.74 -.68 -.86 -.6 C -.92 -.46 -.96 -.26 -.97 -.14 C -.99 -.06 -1.02 0 -1.05 .04 Z`), h, { g });
@@ -234,7 +280,12 @@ function face(pen, k, W, H, q) {
   c.restore();
   // mouth
   c.save(); c.translate(q.turn * W * .03, H * .57); const mw = W * .28 * q.mWide, up = -q.smile * H * .065, bow = q.smile * H * .13, op = q.mOpen * H * .42;
-  if (q.mOpen < .06) pen.line(P(`M ${-mw} ${up} Q 0 ${bow * 1.5} ${mw} ${up}`), W * .052, id === 'sticker' ? ink : mix(ink, '#a0304a', .35));
+  if (q.teeth) { // a wide "eee": two rows of teeth to brush
+    const w = W * .37, h = H * .15, y = H * .03, m = P(`M ${-w} ${y - h * .7} Q 0 ${y - h * 1.05} ${w} ${y - h * .7} Q ${w * 1.12} ${y} ${w * .84} ${y + h * .8} Q 0 ${y + h * 1.6} ${-w * .84} ${y + h * .8} Q ${-w * 1.12} ${y} ${-w} ${y - h * .7} Z`);
+    pen.line(m, W * .075, '#d9697a'); c.save(); c.clip(m); c.fillStyle = '#7d1f36'; c.fill(m);
+    for (const [n, a, b] of [[6, -1.1, .06], [6, .14, 1.35]]) for (let i = 0; i < n; i++) { const tw = w * 2 / n; c.fillStyle = '#fffdf6'; c.beginPath(); c.roundRect(-w + i * tw + .7, y + h * a, tw - 1.4, h * (b - a), 3.4); c.fill(); }
+    c.restore(); }
+  else if (q.mOpen < .06) pen.line(P(`M ${-mw} ${up} Q 0 ${bow * 1.5} ${mw} ${up}`), W * .052, id === 'sticker' ? ink : mix(ink, '#a0304a', .35));
   else { const m = P(`M ${-mw} ${up} Q 0 ${bow * .7} ${mw} ${up} C ${mw * 1.02} ${up + op + bow * (1 - q.mOpen)} ${-mw * 1.02} ${up + op + bow * (1 - q.mOpen)} ${-mw} ${up} Z`); if (id === 'sticker') { c.strokeStyle = ink; c.lineWidth = 5.5; c.stroke(m); }
     c.fillStyle = '#7d1f36'; c.fill(m); c.save(); c.clip(m); c.fillStyle = '#ff7f8c'; c.fill(oval(0, up + op * .82, mw * .66, op * .34)); if (q.smile > .3) { c.fillStyle = '#fff'; c.fill(P(`M ${-mw} ${up - 3} Q 0 ${bow * .7 - 3} ${mw} ${up - 3} L ${mw * .8} ${up + H * .045} Q 0 ${bow * .7 + H * .07} ${-mw * .8} ${up + H * .045} Z`)); } c.restore(); }
   c.restore();
@@ -314,7 +365,7 @@ function headArt(pen, k, W, H, q) {
   const s = pen.s;
   const er = W * .17 * k.ears, earY = H * .14 - q.nod * H * .06; for (const d of [-1, 1]) { const x = d * W * .99 - q.turn * W * .07; pen.fill(oval(x, earY, er, er * 1.15), k.skin, { g: [x, earY, er], skin: 1 }); if (!pen.sil) pen.line(P(`M ${x + d * er * .35} ${earY - er * .4} Q ${x - d * er * .5} ${earY - er * .2} ${x + d * er * .1} ${earY + er * .5}`), W * .03, mix(k.skin, s.deep, .32)); }
   const ch = k.cheeks; pen.fill(S(W, H, `M 0 -1 C .62 -1 1 -.6 1 -.04 C 1 .26 ${.98 * ch} .42 ${.9 * ch} .6 C ${.76 * ch} .9 .4 1.02 0 1.02 C -.4 1.02 ${-.76 * ch} .9 ${-.9 * ch} .6 C ${-.98 * ch} .42 -1 .26 -1 -.04 C -1 -.6 -.62 -1 0 -1 Z`), k.skin, { g: [0, 0, W], skin: 1 });
-  if (k.stubble && !pen.sil) { const c = pen.c; c.save(); c.clip(S(W, H, 'M -.98 .3 C -.9 .62 -.76 .9 -.4 1 C -.2 1.03 .2 1.03 .4 1 C .76 .9 .9 .62 .98 .3 C .84 .36 .7 .5 .56 .6 C .44 .42 .2 .42 0 .43 C -.2 .42 -.44 .42 -.56 .6 C -.7 .5 -.84 .36 -.98 .3 Z')); c.fillStyle = alpha(mix(k.hair, k.skin, .3), .1); c.fillRect(-W, 0, W * 2, H * 1.1); c.fillStyle = alpha(k.hair, .28); let n = 11; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 190; i++) { const x = (rnd() * 2 - 1) * W, y = H * (.3 + rnd() * .75); c.fillRect(x, y, 1, 1.7); } c.restore(); }
+  if (k.stubble && !k.shaved && !pen.sil) { const c = pen.c; c.save(); c.clip(S(W, H, 'M -.98 .3 C -.9 .62 -.76 .9 -.4 1 C -.2 1.03 .2 1.03 .4 1 C .76 .9 .9 .62 .98 .3 C .84 .36 .7 .5 .56 .6 C .44 .42 .2 .42 0 .43 C -.2 .42 -.44 .42 -.56 .6 C -.7 .5 -.84 .36 -.98 .3 Z')); c.fillStyle = alpha(mix(k.hair, k.skin, .3), .1); c.fillRect(-W, 0, W * 2, H * 1.1); c.fillStyle = alpha(k.hair, .28); let n = 11; const rnd = () => (n = n * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 190; i++) { const x = (rnd() * 2 - 1) * W, y = H * (.3 + rnd() * .75); c.fillRect(x, y, 1, 1.7); } c.restore(); }
 }
 function headband(pen, W, H, q) {
   const c = pen.c;
@@ -378,9 +429,9 @@ const chain = (...ms) => ms.reduce(mul);
 ANIMS.nod = { name: 'Nod', dur: .8, t: { nod: [[0, 0], [.2, 1], [.4, 0], [.6, 1], [.8, 0]], hy: [[0, 0], [.2, 5], [.4, 0], [.6, 5], [.8, 0]], squash: [[0, 0], [.2, -.02], [.4, 0], [.6, -.02], [.8, 0]], happy: [[0, 1], [.76, 1], [.8, 0]] } };
 /* seconds at which play()'s `at` fires; dance repeats between two equal moments until stop() */
 const FIRE = { sneeze: 1.5 }, LOOP = { dance: [.8, 2.4] };
-const FLAGS = new Set(['open', 'happy', 'squeeze', 'frontL', 'frontR']), SWAY = new Set(['hr', 'turn', 'rot', 'squash', 'nod']);
+const FLAGS = new Set(['teeth', 'open', 'happy', 'squeeze', 'frontL', 'frontR']), SWAY = new Set(['hr', 'turn', 'rot', 'squash', 'nod']);
 const EYES = { open: {}, closed: { open: 0 }, happy: { happy: 1 } };
-const MOUTH = { smile: {}, open: { mOpen: .8, mWide: 1 }, ooh: { smile: 0, mOpen: .5, mWide: .5 }, sad: { smile: -.7, mWide: .65, mOpen: 0 } };
+const MOUTH = { smile: {}, open: { mOpen: .8, mWide: 1 }, ooh: { smile: 0, mOpen: .5, mWide: .5 }, teeth: { teeth: 1 }, sad: { smile: -.7, mWide: .65, mOpen: 0 } };
 
 /* Parts that don't change shape are painted once at screen size, then copied. */
 const baked = new Map();
@@ -406,12 +457,12 @@ function bake(key, box, res, paint) {
   return b;
 }
 const stamp = (c, b) => c.drawImage(b.cv, b.x, b.y, b.w, b.h);
-const FACE_ANCHORS = new Set(['nose', 'mouth', 'cheekL', 'cheekR', 'eyeL', 'eyeR']);
+const FACE_ANCHORS = new Set(['nose', 'mouth', 'teeth', 'cheekL', 'cheekR', 'eyeL', 'eyeR']);
 
 function makeDef(kid) {
   const def = { format: 1, id: kid.id, kid, palette: { skin: kid.skin, hair: kid.hair, iris: kid.eye, top: kid.top, bottom: kid.bottom, shoes: kid.shoes, accent: '#FFC93C', lips: '#C9515F' }, style: 'paper' };
   const s = gameStyle(def.style, kid.size, kid.adult), u = s.unit, k = kid, hip = -s.leg, hx = (x, y) => [x * HEAD_W, HEAD_Y + y * HEAD_H], ex = .43 * k.eyeGap * k.faceW;
-  const head = (x, y) => ({ part: 'head', at: hx(x, y) }), a = { nose: head(0, .34), mouth: head(0, .6), chin: head(0, .96), cheekL: head(-.62 * k.faceW, .43), cheekR: head(.62 * k.faceW, .43), forehead: head(0, -.47), eyeL: head(-ex, .1), eyeR: head(ex, .1), hairTop: head(0, -1.18) };
+  const head = (x, y) => ({ part: 'head', at: hx(x, y) }), a = { nose: head(0, .34), mouth: head(0, .6), teeth: head(0, .6), chin: head(0, .96), cheekL: head(-.62 * k.faceW, .43), cheekR: head(.62 * k.faceW, .43), forehead: head(0, -.47), eyeL: head(-ex, .1), eyeR: head(ex, .1), hairTop: head(0, -1.18) };
   a.belly = { part: 'torso', at: [0, (hip - s.torso * .3) * u] };
   for (const [n, d] of [['L', -1], ['R', 1]]) { const j = armJoints(s, k, REST, d), l = Math.hypot(j[4] - j[2], j[5] - j[3]);
     a['elbow' + n] = { part: 'fore' + n, at: [(j[2] + (j[4] - j[2]) * .12) * u, (j[3] + (j[5] - j[3]) * .12) * u] };
@@ -429,6 +480,7 @@ export const FAMILY = [
 ].map(makeDef);
 
 /* Invented kids. To add one, add an entry; `skin hair eye top bottom shoes` are the colours. */
+export { HAIRS };
 export const CAST = [
   { id: 'pip', ...KIDS.pip },
   { id: 'noor', ...KIDS.noor },
@@ -436,14 +488,15 @@ export const CAST = [
   { id: 'mila', name: 'Mila', skin: '#fbdcc4', hair: '#e9bd5c', hairStyle: 'bob', eye: '#5f8f55', faceW: .98, cheeks: 1.05, eyeSize: 1.05, eyeGap: 1, ears: .9, nose: .9, brows: .9, freckles: false, glasses: false, lashes: true, wear: 'tee', top: '#7a5fd0', bottom: '#38456b', shoes: '#ff9a3c' },
 ].map(makeDef);
 
+let hairCtx; const hairProbe = () => hairCtx ??= document.createElement('canvas').getContext('2d');
 export class Character {
   /** Point this at an object with a sneeze() to give the sneeze its sound: Character.sound = sfx */
   static sound = null;
-  /** opts: x, y (feet), scale, still (no swaying), palette (colour overrides), outfit ('', 'doctor', 'hair') */
-  constructor(def, { x = 0, y = 0, scale = 1, still = false, palette = {}, outfit = '' } = {}) {
-    Object.assign(this, { def, x, y, scale, still, outfit });
+  /** opts: x, y (feet), scale, still (no swaying), palette (colour overrides; tie is the hair tie, the colour of the top if not set), outfit ('', 'doctor', 'hair'), hairStyle (any key of HAIRS). tidy {l, r}: how brushed 'loose' hair is on each side of the screen, 0 messy to 1 smooth. wet {l, r}: the same for how wet it is, 0 dry to 1 soaked */
+  constructor(def, { x = 0, y = 0, scale = 1, still = false, palette = {}, outfit = '', hairStyle = def.kid.hairStyle } = {}) {
+    Object.assign(this, { def, x, y, scale, still, outfit, hairStyle }); // hairStyle can be changed at any time
     this.palette = { ...def.palette, ...palette }; this.style = gameStyle(def.style, def.kid.size, def.kid.adult);
-    this.face = {}; this.hide = new Set(); this.hooks = {}; this.m = {}; this.action = null; this.gaze = null;
+    this.tidy = { l: 1, r: 1 }; this.wet = { l: 0, r: 0 }; this.face = {}; this.hide = new Set(); this.hooks = {}; this.m = {}; this.action = null; this.gaze = null;
     this.t = Math.random() * 10; this.blink = 1 + Math.random() * 3; this.look = { x: 0, y: 0 }; this.glance = [0, 0]; this.nextGlance = 1 + Math.random() * 2;
     this.sw = { s: 0, v: 0, l: 0, lv: 0 }; this.q = { ...REST }; this.from = null; this.mix = 1; this.res = 0;
     this.update(0);
@@ -505,9 +558,19 @@ export class Character {
   }
   hit(x, y) { return Math.abs(x - this.x) < 165 * this.scale && y < this.y + 10 && y > this.y - 650 * this.scale; }
 
+  /** The two rows of teeth of face.mouth = 'teeth', in the head units that hooks.face draws in. */
+  get teethBox() { const s = this.style, [x, y] = this.def.anchors.teeth.at, w = s.headW * this.def.kid.faceW * .37 * s.hs, h = s.headH * s.hs; return { x: x - w, y: y - h * .135, w: w * 2, h: h * .31 }; }
+  /** Is this point (head units, as in hooks.top) on hair? For clips and brushes. */
+  onHair(x, y) {
+    const s = this.style, k = { ...this.def.kid, hairStyle: this.hairStyle }, W = s.headW * k.faceW, H = s.headH, X = x / s.hs, Y = (y - HEAD_Y) / s.hs, c = hairProbe(), rest = { swing: 0, lift: 0, turn: 0, tidy: 1 };
+    const pen = { c, s, id: s.id, sil: true, fill: p => { hit ||= c.isPointInPath(p, X, Y); }, line() {} }; let hit = false;
+    hairFront(pen, k, W, H, rest); if (hit || (X / W) ** 2 + (Y / H) ** 2 < .95 || (Y > H * .8 && Math.abs(X) < W * .85)) return hit; // the back hair is behind the face and the body
+    if (!['pigtails', 'bun', 'ponytail'].includes(k.hairStyle)) hairBack(pen, k, W, H, rest); return hit;
+  }
+
   /** hooks: behind (before everything), paint (on the skin, under the eyes), face (over the eyes, under the fringe), top (last). */
   draw(c, { shadow = true } = {}) {
-    const q = this.q, s = this.style, p = this.palette, kid = this.kidNow = Object.assign(this.kidNow ?? { ...this.def.kid }, { skin: p.skin, hair: p.hair, eye: p.iris, top: p.top, bottom: this.def.kid.wear === 'dress' ? p.top : p.bottom, shoes: p.shoes });
+    const q = this.q, s = this.style, p = this.palette, kid = this.kidNow = Object.assign(this.kidNow ?? { ...this.def.kid }, { skin: p.skin, hair: p.hair, eye: p.iris, top: p.top, tie: p.tie, bottom: this.def.kid.wear === 'dress' ? p.top : p.bottom, shoes: p.shoes, hairStyle: this.hairStyle, shaved: this.hide.has('stubble') });
     const W = s.headW * kid.faceW, H = s.headH, fit = this.outfit, hs = kid.hairStyle;
     const tr = c.getTransform(), want = Math.hypot(tr.a, tr.b) * this.scale * s.unit * 1.1;
     if (want > this.res || want < this.res * .6) this.res = Math.pow(1.25, Math.ceil(Math.log(want) / Math.log(1.25))); // steps, so a growing kid doesn't repaint every frame
@@ -516,23 +579,27 @@ export class Character {
     c.save();
     if (shadow) { const up = clamp(-q.y / 90, 0, .6) * -1 + 1, w = s.hip * 1.35 * s.unit * this.scale; c.fillStyle = 'rgba(45,20,70,.18)'; c.beginPath(); c.ellipse(this.x + q.x * s.unit * this.scale, this.y + 4 * this.scale, w * up, w * .15 * up, 0, 0, 7); c.fill(); }
     hook('behind', this.m.head);
-    const pen = this.pen(c), hair = kid.hair + kid.top;
+    // loose hair is cached per side in five steps of tidiness
+    const halves = (n, fn) => { for (const d of ['l', 'r']) { const tidy = Math.round(clamp(this.tidy[d], 0, 1) * 4) / 4, wet = Math.round(clamp(this.wet[d], 0, 1) * 2) / 2, col = mix(kid.hair, '#3a2418', wet * .34); part(n + 'loose' + d + tidy + 'w' + wet, col, [d === 'l' ? -W * 1.75 : -W * .01, -H * 1.7, W * 1.76, H * 3.9], x => fn(x, { ...kid, hair: col }, { swing: 0, lift: 0, turn: 0, tidy, wet })); } };
+    const pen = this.pen(c), hair = kid.hair + (kid.tie ?? kid.top);
     if (!this.hide.has('hairBack')) within(this.headM, () => {
       if (hs === 'pigtails') for (const d of [-1, 1]) { c.save(); c.translate(d * W * .98, -H * .42); c.rotate((q.swing * .9 - d * q.lift * 40) * RAD); part('tail' + d, hair, [d > 0 ? -W * .3 : -W, -H * .5, W * 1.3, H * 1.8], x => pigtail(x, kid, W, H, d)); c.restore(); }
       else if (hs === 'bun') { c.translate(0, -H * 1.02 - q.lift * 8); c.rotate(q.swing * .5 * RAD); part('bun', hair, [-W * .6, -H * .8, W * 1.2, H * 1.1], x => topknot(x, kid, W, H)); }
-      else if (['bob', 'long', 'curly', 'braids', 'wavy', 'shoulder'].includes(hs)) { c.transform(1, 0, q.swing * .009, 1 - q.lift * .3, 0, 0); part('back', kid.hair, [-W * 1.55, -H * 1.5, W * 3.1, H * 3.7], x => hairBack(x, kid, W, H, { swing: 0, lift: 0 })); }
+      else if (hs === 'ponytail') { c.translate(0, -H * .98 - q.lift * 8); c.rotate(q.swing * .8 * RAD); part('pony', hair, [-W * .3, -H * .7, W * 2.1, H * 2.5], x => ponytail(x, kid, W, H)); }
+      else if (hs === 'loose') { c.transform(1, 0, q.swing * .009, 1 - q.lift * .3, 0, 0); halves('back', (x, k, r) => hairBack(x, k, W, H, r)); }
+      else if (['bob', 'long', 'curly', 'braids', 'wavy', 'shoulder'].includes(hs)) { c.transform(1, 0, q.swing * .009, 1 - q.lift * .3, 0, 0); part('back' + hs, kid.hair, [-W * 1.7, -H * 1.6, W * 3.4, H * 4.2], x => hairBack(x, kid, W, H, { swing: 0, lift: 0 })); }
     });
     within(this.base, () => { const cx = Math.sin(q.rot * RAD) * -s.torso * .4; legArt(pen, kid, fit, -1, q.lL, cx); legArt(pen, kid, fit, 1, q.lR, cx); });
     within(this.torso, () => {
       const top = -s.leg - s.torso; part('torso' + fit, kid.top + kid.bottom + kid.skin, [-s.hip * 1.5, top - 10, s.hip * 3, s.torso + s.leg * .3 + 34], x => torsoArt(x, kid, fit));
       if (!q.frontL) armArt(pen, kid, q, fit, -1); if (!q.frontR) armArt(pen, kid, q, fit, 1);
     });
-    within(this.headM, () => part('head', kid.skin, [-W * 1.35, -H * 1.1, W * 2.7, H * 2.3], x => headArt(x, kid, W, H, REST)));
+    within(this.headM, () => part('head' + (kid.stubble ? kid.shaved ? 'shaved' : 'stubble' : ''), kid.skin + kid.hair, [-W * 1.35, -H * 1.1, W * 2.7, H * 2.3], x => headArt(x, kid, W, H, REST)));
     hook('paint', this.m.face);
     within(this.headM, () => face(pen, kid, W, H, q));
     hook('face', this.m.face);
     within(this.headM, () => {
-      if (!this.hide.has('hairFront')) { c.save(); c.transform(1, 0, q.swing * .002, 1, 0, 0); part('front', kid.hair + (hs === 'wisps' || hs === 'pigtails' ? kid.skin : ''), [-W * 1.4, -H * 1.65, W * 2.8, H * 2.95], x => hairFront(x, kid, W, H, { swing: 0, lift: 0, turn: 0 })); c.restore(); }
+      if (!this.hide.has('hairFront')) { c.save(); c.transform(1, 0, q.swing * .002, 1, 0, 0); if (hs === 'loose') halves('front', (x, k, r) => hairFront(x, k, W, H, r)); else part('front' + hs, hair + (hs === 'wisps' || hs === 'pigtails' ? kid.skin : ''), [-W * 1.4, -H * 1.65, W * 2.8, hs === 'braid' ? H * 3.9 : H * 2.95], x => hairFront(x, kid, W, H, { swing: 0, lift: 0, turn: 0 })); c.restore(); }
       if (fit === 'doctor') headband(pen, W, H, q);
     });
     if (q.frontL || q.frontR) within(this.torso, () => { if (q.frontL) armArt(pen, kid, q, fit, -1); if (q.frontR) armArt(pen, kid, q, fit, 1); });
