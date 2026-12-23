@@ -152,6 +152,7 @@ export function shaveRound(lv, sc) {
   const kid = near(sc.app, 'dad', 2.05, W / 2, 440), F = onFace(kid), beard = lv > 0, hair = kid.palette.hair;
   const chin = (x, y) => { const u = x / (132 * kid.def.kid.faceW), v = (y + 478) / 122, a = Math.abs(u); return v > 0.44 && v < 1.04 && a < 1 - Math.max(0, v - 0.45) ** 2 * 1.75 && v > 0.44 + Math.max(0, a - 0.42) * -0.25 && !(a < 0.24 && Math.abs(v - 0.62) < 0.08); };
   const l = F(-1, 0.44), r = F(1, 1.04), foam = cells(l.x, r.x, l.y, r.y, 19, chin), shave = foam.map((q) => ({ ...q })), drops = [F(-0.62, 0.62), F(0.62, 0.62), F(0, 0.92), F(-0.36, 0.84), F(0.36, 0.84)].map((q) => ({ ...q, seed: rand(9) }));
+  sc.g.guest = 'dad'; sc.g.wear = (k) => k.hide.add('stubble');
   let stage2 = 0; // 0 foam on, 1 foam off, 2 clean
   kid.hooks.paint = (c) => {
     if (beard) foam.forEach((q, i) => { if (stage2 && shave[i].k > 0.5) return; const a = q.seed * 0.12 - 0.5, y = q.y + 5; c.save(); c.translate(q.x, y); c.rotate(-q.x * 0.004 + a * 0.4); oval(c, 0, 4, 13, 19, shade(hair, (i % 5) * 0.05 - 0.12)); line(c, 'M-4,-6L-3,12M4,-4L4,14', shade(hair, -0.3), 1.6); c.restore(); });
@@ -175,7 +176,7 @@ export function shaveRound(lv, sc) {
 const PASTE = { pink: '#FF9CC2', blue: '#7CCBF2', green: '#8EDB9A' };
 export function teethRound(lv, sc) {
   const who = sc.teethLine ??= shuffle(['big', 'little', pick(['mum', 'dad'])]), kid = near(sc.app, who[lv], 2.3, W / 2, 440), brushCol = ['purple', 'yellow', 'green'][lv];
-  kid.face.mouth = 'teeth'; kid.update(0);
+  sc.g.guest = who[lv]; kid.face.mouth = 'teeth'; kid.update(0);
   const b = kid.teethBox, cols = 6, spots = [], rest = { x: W * 0.85, y: H * 0.45 };
   for (let j = 0; j < 2; j++) for (let i = 0; i < cols; i++) { const u = (i + 0.5) / cols; spots.push({ x: b.x + b.w * (0.06 + 0.88 * u), y: b.y + b.h * (j ? 0.8 : 0.2) + (j ? -1 : 1) * b.h * 0.1 * Math.abs(u * 2 - 1), k: 0, seed: rand(9), kind: (i * 5 + j * 3 + lv) % 4 }); }
   let paste = null, rinse = { k: 0 }, gargle = 0;
@@ -218,6 +219,7 @@ function hairScene(lv, sc, who) {
   kid.hairStyle = 'loose'; kid.tidy = { l: 0, r: 0 }; kid.wet = { l: 0, r: 0 }; kid.update(0);
   const open = { k: 0, hop: 0 }, hair = () => cells(-215, 215, -650, -300, 34, (x, y) => kid.onHair(x, y));
   kid.hooks.top = (c) => sc.drawOn(c);
+  sc.g.guest = who; sc.g.wear = (k) => { k.hairStyle = kid.hairStyle; k.palette.tie = kid.palette.tie; k.hooks.top = kid.hooks.top; }; // the clips stay in for the party
   const side = (list, set) => () => { const l = list.filter((q) => q.x < 0), r = list.filter((q) => q.x >= 0); set(mean(l), mean(r)); };
   const slots = (list, cols, y) => list.map((o, i) => ({ ...o, x: bx + (i % cols - (cols - 1) / 2) * (460 / cols), y: y[(i / cols) | 0] }));
   const unbox = { tap: { x: bx, y: 640, r: 270 }, end: () => { sfx.pop(); sfx.note(6); sc.tween(open, { hop: 1 }, 0.45, ease.lin); open.k = 1; sc.burst(bx, 500, 18, { kind: 'star', color: [C.pink, C.yellow, '#fff'], speed: 520, lift: 200, size: 17 }); return 0.7; } };

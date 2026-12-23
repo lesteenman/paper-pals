@@ -2,7 +2,7 @@
 // Each start plays the stored copy and fetches changes for the next start.
 const CACHE = 'paper-pals';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
-  ...['main', 'core', 'audio', 'art', 'props', 'character', 'games', 'worlds', 'bathroom', 'routine'].map((f) => `js/${f}.js`)];
+  ...['main', 'core', 'audio', 'art', 'props', 'character', 'games', 'close', 'paint', 'worlds', 'tools', 'doctor', 'bathroom', 'routine'].map((f) => `js/${f}.js`)];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

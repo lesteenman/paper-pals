@@ -6,6 +6,7 @@ import { thing, shapeSticker } from './props.js';
 import { FAMILY, PETS, Character, Pet } from './character.js';
 import { care } from './bathroom.js';
 import { WORLDS } from './worlds.js';
+import { Choose } from './paint.js';
 
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 
@@ -42,7 +43,12 @@ export const app = {
   },
   home() { stage.go(() => new Home(), W / 2, H / 2); },
   menu(w, x, y) { this.world = WORLDS.find((q) => q.id === w.id); stage.go(() => new Menu(this.world), x, y); },
-  play(g, x, y) { this.world = g.world; stage.go(() => new g.play(g, app), x, y); },
+  /** Some games first ask who it is for (`choose`), unless `who` says so. */
+  play(g, x, y, who) {
+    this.world = g.world; if (g.choose) g.guest = who;
+    const S = g.choose && !who ? Choose : g.play;
+    stage.go(() => new S(g, app), x, y);
+  },
   party(g) { this.won.add(g.id); store.set('won', [...this.won]); stage.go(() => new Party(g)); },
   /** One screen up. In a game it takes two in a row, because a small hand easily swipes back once. */
   back() {
@@ -160,9 +166,11 @@ class Party extends Scene {
   constructor(g) {
     super();
     this.g = g; this.back = new Backdrop((c, full) => { g.world.room(c, full); c.fillStyle = 'rgba(45,20,70,.28)'; c.fillRect(0, 0, full, H); });
-    this.kid = app.kid({ x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance');
+    this.kid = app.kid({ who: g.guest, x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance'); // a patient who got better dances at the party
     this.pets = [app.pet({ who: 'dog', x: W / 2 - 330, y: 950, scale: 0.95, sit: false }), app.pet({ who: 'cat', x: W / 2 + 330, y: 950, scale: 0.95, sit: false, flip: true })];
     for (const q of this.pets) q.play('dance');
+    if (g.look) this.kid.hooks = g.look; // still wearing the face paint
+    g.wear?.(this.kid); // or the new hairdo
     this.things = []; this.pops = 0; this.wait = 0; this.left = 9;
     this.after(0.4, () => { sfx.fanfare(); this.burst(W / 2, 300, 70, { speed: 1000, lift: 300, life: 2 }); });
   }

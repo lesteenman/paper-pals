@@ -309,7 +309,7 @@ export class Maze extends Play {
     if (this.a === this.end && this.b === null) return;
     if (!this.finger) return;
     let left = Math.min(1300, dist(this.pos.x, this.pos.y, this.finger.x, this.finger.y) * 12) * dt, guard = 8;
-    while (left > 0.5 && guard--) {
+    while (this.finger && left > 0.5 && guard--) { // arriving at the exit lets go of the finger
       const p = this.pos, fx = this.finger.x - p.x, fy = this.finger.y - p.y;
       if (this.b === null) {
         let best = null, bd = 18; // how far the finger must lead before the hero sets off

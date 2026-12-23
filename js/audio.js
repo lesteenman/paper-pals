@@ -78,6 +78,9 @@ export const sfx = {
   scrub: () => { noise({ dur: 0.07, vol: 0.14, f: 2400, q: 1.2 }); noise({ at: 0.09, dur: 0.07, vol: 0.12, f: 1900, q: 1.2 }); },
   spritz: () => noise({ dur: 0.2, vol: 0.2, f: 5200, to: 3600, q: 0.8, attack: 0.02 }),
   bubble: () => tone(260 + Math.random() * 160, { to: 620, dur: 0.09, vol: 0.2 }),
+  heartbeat: () => { tone(170, { to: 95, dur: 0.13, vol: 0.5, type: 'triangle' }); tone(140, { to: 80, at: 0.17, dur: 0.15, vol: 0.4, type: 'triangle' }); },
+  beep: () => tone(1250, { dur: 0.12, vol: 0.12, type: 'triangle' }),
+  glug: () => { tone(210, { to: 430, dur: 0.12, vol: 0.28 }); noise({ dur: 0.08, vol: 0.08, f: 700 }); },
   squirt: () => noise({ dur: 0.4, vol: 0.2, f: 1400, to: 3600, q: 2, attack: 0.03 }),
   toot: () => { tone(523, { dur: 0.3, vol: 0.12, type: 'triangle' }); tone(659, { dur: 0.3, vol: 0.12, type: 'triangle' }); },
 };
