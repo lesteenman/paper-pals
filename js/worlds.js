@@ -71,7 +71,7 @@ const shapeGame = (names, magic) => (lv, sc) => {
         c.strokeStyle = 'rgba(255,230,130,.28)'; c.lineWidth = 44; c.stroke(); c.strokeStyle = '#FFE680'; c.lineWidth = 18; c.stroke();
         dots(c, st, 'rgba(255,255,255,.85)', 9, 46);
       } else {
-        c.beginPath(); track.trace(c, st.s); c.setLineDash([26, 24]); c.lineCap = 'butt'; c.strokeStyle = C.ink; c.lineWidth = 8; c.stroke(); c.setLineDash([]);
+        c.beginPath(); track.trace(c, st.s); c.setLineDash([26, 24]); c.lineDashOffset = st.s; c.lineCap = 'butt'; c.strokeStyle = C.ink; c.lineWidth = 8; c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
         c.beginPath(); track.trace(c, 0, st.s); c.strokeStyle = shade(C.ink, 0.1); c.lineWidth = 12; c.stroke();
       }
     },

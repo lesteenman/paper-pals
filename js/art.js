@@ -51,12 +51,13 @@ export function face(c, x, y, s = 1, mood = 'happy', blink = false) {
 
 // ---- sprites: a picture is drawn once at screen resolution, then only copied each frame
 const sprites = new Map();
-let spriteGen = -1;
+let spriteGen = -1, spriteBytes = 0;
+const SPRITE_LIMIT = 48e6; // Android closes apps in the background that use much memory
 /** `draw` paints around 0,0 inside a square of `size` units. */
 export function sprite(key, size, draw, { edge = 0 } = {}) {
-  if (spriteGen !== stage.cacheId) { sprites.clear(); spriteGen = stage.cacheId; }
+  if (spriteGen !== stage.cacheId) { sprites.clear(); spriteBytes = 0; spriteGen = stage.cacheId; }
   let s = sprites.get(key);
-  if (s) return s;
+  if (s) { sprites.delete(key); sprites.set(key, s); return s; } // most recently used last
   const pad = edge + 6, full = size + pad * 2, k = Math.min(stage.px * 1.25, 1400 / full), n = Math.max(2, Math.ceil(full * k));
   const mk = () => { const v = document.createElement('canvas'); v.width = v.height = n; return v; };
   const art = mk(), a = art.getContext('2d');
@@ -75,8 +76,9 @@ export function sprite(key, size, draw, { edge = 0 } = {}) {
     m.drawImage(solid, 0, 0); m.drawImage(art, 0, 0);
   }
   tint('#2d1446');
-  s = { img, shadow: solid, full };
-  sprites.set(key, s);
+  s = { img, shadow: solid, full, bytes: n * n * 8 };
+  sprites.set(key, s); spriteBytes += s.bytes;
+  for (const [k2, o] of sprites) { if (spriteBytes <= SPRITE_LIMIT || o === s) break; sprites.delete(k2); spriteBytes -= o.bytes; }
   return s;
 }
 export function put(c, s, x, y, { scale = 1, rot = 0, lift = 8, sx = 1, sy = 1, alpha = 1 } = {}) {

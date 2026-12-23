@@ -47,20 +47,25 @@ export const stage = {
   get px() { return scale; },
   letterbox: '#2b1d3a',
 
-  resize() {
+  /**
+   * Android changes the screen size at odd moments, such as when it hides its bars. A running game keeps its
+   * layout and is only scaled; everything else is laid out again, without starting its animations over.
+   */
+  resize(fresh = false) {
     const cw = innerWidth || 1, ch = innerHeight || 1;
     // More pixels than this costs smoothness and can't be seen at arm's length.
     const dpr = Math.min(devicePixelRatio || 1, 2, 2200 / Math.max(cw, ch)) * quality;
     canvas.width = Math.max(1, Math.round(cw * dpr));
     canvas.height = Math.max(1, Math.round(ch * dpr));
-    const oldW = W;
-    const full = Math.round(H * clamp(cw / ch, 1.33, 2.1));
-    W = full - EDGE * 2;
+    const oldW = W, oldScale = scale, wide = Math.round(H * clamp(cw / ch, 1.33, 2.1)) - EDGE * 2;
+    this.late = !fresh && !!this.scene?.g && wide !== W;
+    if (!this.late) W = wide;
+    const full = W + EDGE * 2;
     scale = Math.min(canvas.width / full, canvas.height / H);
     offX = (canvas.width - full * scale) / 2 + EDGE * scale;
     offY = (canvas.height - H * scale) / 2;
-    this.cacheId++;
-    if (this.scene && oldW !== W) this.scene = this.make();
+    if (oldW !== W || Math.abs(scale / oldScale - 1) > 0.04) this.cacheId++; // pictures are redrawn only if it shows
+    if (this.scene && oldW !== W && !fresh) { const old = this.scene; this.scene = this.make(); this.scene.locked = old.locked; this.scene.settle?.(old); }
   },
 
   /** Go to a scene. `make` builds it, so a resize or rotation can rebuild it. */
@@ -80,6 +85,7 @@ export const stage = {
       if (w.t >= 0.5 && !w.done) {
         w.done = true;
         this.make = w.make;
+        if (this.late) this.resize(true);
         this.scene = w.make();
         w.x = W / 2; w.y = H / 2;
       }
@@ -217,6 +223,8 @@ export class Scene {
   _down(p) { this.idle = 0; this.down(p); }
   _move(p) { this.idle = 0; this.move(p); }
   _up(p) { this.up(p); }
+  /** Called on a scene that replaces `old` after a change of screen size: skip the entrance. */
+  settle(old) {}
   update() {} draw() {} down() {} move() {} up() {}
 
   burst(x, y, n, o = {}) {
