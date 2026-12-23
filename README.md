@@ -14,7 +14,9 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 - `js/props.js`: every object that can be dragged, filled or driven.
 - `js/character.js`: the family (`FAMILY`), the cat and dog (`PETS`) and four invented kids (`CAST`, unused). Replace this file to swap them. `app.kid` and `app.pet` in `js/main.js` choose who appears; `host` in `js/worlds.js` is the regular of each world.
 - `js/main.js`: home screen, menus, party. `js/core.js`: stage, touch, animation. `js/audio.js`: sounds.
+- `js/slide.js`: sliding menus. `js/update.js` and `sw.js`: working without internet, and updates: complete ones only, never during a game. The date at the bottom left of the home screen is the version; touching it looks for a new one. sw.js finds the files by following the imports.
 
 Tests: serve the folder on port 8123, then `node test/play.cjs OUTDIR 1280 800` plays every game to the end;
 add `monkey` for random multi-finger mashing first. `test/back.cjs` checks the back gesture. `test/screens.cjs` takes screenshots.
 - `test/sloppy.cjs` drags beside the line and past the goal, like small fingers do. `test/rescue.cjs` breaks a game on purpose and checks that the app recovers.
+- `test/menus.cjs` slides the menus and changes the screen size. `test/update.cjs` puts new versions online and checks when the app uses them.
