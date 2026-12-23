@@ -1,0 +1,88 @@
+// All sounds are synthesised, so there is nothing to download and nothing to license.
+let ac, out, noiseBuf;
+export const audio = {
+  muted: (() => { try { return localStorage.getItem('muted') === '1'; } catch { return false; } })(),
+  toggle() {
+    this.muted = !this.muted;
+    try { localStorage.setItem('muted', this.muted ? '1' : '0'); } catch { /* not remembered, that's fine */ }
+    if (this.muted) globalThis.speechSynthesis?.cancel();
+  },
+};
+export function unlockAudio() {
+  if (!ac) {
+    const A = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!A) return;
+    ac = new A({ latencyHint: 'interactive' });
+    const comp = ac.createDynamicsCompressor();
+    out = ac.createGain(); out.gain.value = 0.6;
+    out.connect(comp); comp.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (ac.state !== 'running') ac.resume().catch(() => {});
+}
+const on = () => ac && ac.state === 'running' && !audio.muted;
+
+function tone(f, { to = f, at = 0, dur = 0.3, vol = 0.3, type = 'sine', attack = 0.004 } = {}) {
+  if (!on()) return;
+  const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  if (to !== f) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise({ at = 0, dur = 0.2, vol = 0.3, f = 1200, to = f, q = 1, type = 'bandpass', attack = 0.005 } = {}) {
+  if (!on()) return;
+  const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = noiseBuf; s.loop = true;
+  b.type = type; b.Q.value = q;
+  b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+}
+const SCALE = [0, 2, 4, 7, 9];
+const step = (n) => 261.63 * 2 ** ((SCALE[((n % 5) + 5) % 5] + 12 * Math.floor(n / 5)) / 12);
+const marimba = (f, at = 0, vol = 0.35) => {
+  tone(f, { at, dur: 0.55, vol });
+  tone(f * 4, { at, dur: 0.09, vol: vol * 0.35 });
+};
+
+export const sfx = {
+  /** nth note of a scale in which every note sounds right after every other. */
+  note: (n, vol = 0.3) => marimba(step(n), 0, vol),
+  pick: () => { tone(420, { to: 760, dur: 0.1, vol: 0.22 }); },
+  back: () => { tone(330, { to: 210, dur: 0.22, vol: 0.2, type: 'triangle' }); },
+  pop: () => { tone(300, { to: 1100, dur: 0.08, vol: 0.35 }); noise({ dur: 0.05, vol: 0.3, f: 2500 }); },
+  tap: () => marimba(step(5), 0, 0.25),
+  yes: () => { marimba(step(5)); marimba(step(7), 0.09); },
+  splash: () => { noise({ dur: 0.3, vol: 0.28, f: 900, to: 300 }); tone(260, { to: 620, at: 0.05, dur: 0.12, vol: 0.2 }); tone(340, { to: 800, at: 0.16, dur: 0.1, vol: 0.15 }); },
+  snip: () => { noise({ dur: 0.045, vol: 0.32, f: 4200, q: 3 }); noise({ at: 0.06, dur: 0.05, vol: 0.26, f: 2900, q: 3 }); },
+  brush: () => noise({ dur: 0.14, vol: 0.1, f: 1800, to: 2600, q: 0.8, attack: 0.05 }),
+  squeak: () => tone(700, { to: 980, dur: 0.1, vol: 0.09 }),
+  whoosh: () => noise({ dur: 0.45, vol: 0.14, f: 400, to: 1800, attack: 0.18 }),
+  boing: () => { tone(180, { to: 420, dur: 0.16, vol: 0.25, type: 'triangle' }); tone(420, { to: 240, at: 0.15, dur: 0.18, vol: 0.18, type: 'triangle' }); },
+  giggle: () => { for (let i = 0; i < 5; i++) tone(620 + (i % 2) * 90, { to: 820, at: i * 0.1, dur: 0.08, vol: 0.13, type: 'triangle' }); },
+  sparkle: () => { for (let i = 0; i < 6; i++) marimba(step(10 + i), i * 0.055, 0.12); },
+  win: () => { [0, 2, 3, 5].forEach((n, i) => marimba(step(n + 3), i * 0.1, 0.32)); },
+  fanfare: () => { [0, 2, 3, 5, 3, 5, 7].forEach((n, i) => { marimba(step(n + 2), i * 0.13, 0.34); marimba(step(n - 3), i * 0.13, 0.18); }); },
+  inhale: () => { noise({ dur: 0.35, vol: 0.1, f: 700, to: 1500, attack: 0.25 }); tone(420, { to: 560, dur: 0.3, vol: 0.08, type: 'triangle' }); noise({ at: 0.42, dur: 0.35, vol: 0.13, f: 900, to: 2000, attack: 0.25 }); tone(480, { to: 680, at: 0.42, dur: 0.3, vol: 0.1, type: 'triangle' }); },
+  sneeze: () => { noise({ dur: 0.3, vol: 0.5, f: 3800, to: 900, q: 0.7 }); tone(620, { to: 190, dur: 0.32, vol: 0.28, type: 'triangle' }); },
+  toot: () => { tone(523, { dur: 0.3, vol: 0.12, type: 'triangle' }); tone(659, { dur: 0.3, vol: 0.12, type: 'triangle' }); },
+};
+
+/** Counts out loud in the tablet's own language, where the browser has a voice for it. */
+export function sayNumber(n) {
+  const s = globalThis.speechSynthesis;
+  if (audio.muted || !s) return;
+  try {
+    const u = new SpeechSynthesisUtterance(String(n));
+    u.lang = navigator.language || 'en'; u.rate = 1.05; u.pitch = 1.35;
+    s.speak(u);
+  } catch { /* counting is a bonus */ }
+}
