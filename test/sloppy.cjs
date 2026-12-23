@@ -16,10 +16,10 @@ const { chromium } = require('playwright');
       try {
         while (t < 2400 && !won) {
           const h = sc.hint(); if (!h) { stage.frame(1 / 60); t++; won = sc.over; continue; }
-          const id = 9, a = h[0], side = sc.items ? 0 : (n % 2 ? 1 : -1) * (15 + 12 * (n % 5)), slow = 6 + (n % 3) * 12; sc._down({ id, x: a.x, y: a.y });
+          const id = 9, a = h[0], drop = sc.items && !sc.st?.cells, side = drop ? 0 : (n % 2 ? 1 : -1) * (15 + 12 * (n % 5)), slow = 6 + (n % 3) * 12; sc._down({ id, x: a.x, y: a.y });
           for (let i = 1; i < h.length; i++) {
             const u = h[i - 1], v = h[i], d = Math.hypot(v.x - u.x, v.y - u.y) || 1, m = Math.ceil(d / slow);
-            const over = i === h.length - 1 && !sc.items ? 160 : 0; // slide on past the last point
+            const over = i === h.length - 1 && !drop ? 160 : 0; // slide on past the last point
             for (let j = 1; j <= m; j++) { sc._move({ id, x: u.x + (v.x - u.x) * j / m - (v.y - u.y) / d * side, y: u.y + (v.y - u.y) * j / m + (v.x - u.x) / d * side }); stage.frame(1 / 60); t++; }
             if (over) for (let j = 1; j <= 8; j++) { sc._move({ id, x: v.x + (v.x - u.x) / d * over * j / 8, y: v.y + (v.y - u.y) / d * over * j / 8 }); stage.frame(1 / 60); t++; }
             for (let j = 0; j < 8; j++) { stage.frame(1 / 60); t++; }
