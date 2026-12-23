@@ -9,7 +9,6 @@ import { WORLDS } from './worlds.js';
 import { Choose } from './paint.js';
 import { Slider } from './slide.js';
 import { update } from './update.js';
-import { poop } from './pets.js';
 
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 
@@ -69,7 +68,7 @@ const SIGNS = {
   hair(c, w) { put(c, thing('scissors', 'blue', 0.4), w * 0.29, -84, { scale: 0.95, rot: -0.7 }); put(c, thing('comb', 'yellow'), w * 0.26, 90, { scale: 0.95, rot: 0.15 }); },
   face(c, w) { put(c, thing('brush', 'red'), w * 0.27, -84, { scale: 1.2 }); put(c, thing('pot', 'blue'), w * 0.26, 94, { scale: 0.9 }); },
   routine(c, w) { put(c, care('toothbrush', 'purple', '#FF9CC2'), w * 0.2, -120, { scale: 0.66 }); put(c, care('towel', 'pink'), w * 0.29, 112, { scale: 0.8, rot: 0.1 }); },
-  pets(c, w) { put(c, poop(), w * 0.03, 150, { scale: 0.8 }); },
+  pets() {}, // the dog and the cat fill the card themselves
   trains(c, w, t) { put(c, thing('engine', 'red'), w * 0.25, 120 + Math.abs(Math.sin(t * 5)) * -4, { scale: 1.25 }); },
   craft(c, w, t) {
     put(c, shapeSticker('house', t % 3.1 < 0.13), w * 0.27, 96, { scale: 0.36, rot: Math.sin(t * 2) * 0.04 });
