@@ -10,6 +10,7 @@ import { paintRound, makeupRound, Free } from './paint.js';
 import { Bite, mouseIcon } from './bite.js';
 import { Doctor } from './doctor.js';
 import { bag, tool } from './tools.js';
+import { SPACE } from './space.js';
 
 // ---- layout helpers
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
@@ -323,6 +324,7 @@ export const WORLDS = [
         round: (lv, sc) => { const n = [5, 7, 10][lv]; return { n, rise: true, kid: lv === 1 ? sc.app.pet({ who: 'cat', x: W / 2, y: 965, scale: 1.2 }) : sc.app.kid({ x: W / 2, y: 975, scale: 0.7 }), spawn: () => { const col = pick(KEYS); return { x: rand(150, W - 150), y: H + rand(80, 420), vx: 0, vy: -rand(120, 190), color: C[col], sprite: thing('balloon', col), scale: rand(1.05, 1.4) }; } }; } },
     ],
   },
+  SPACE,
 ];
 for (const w of WORLDS) {
   for (const g of w.games) {
