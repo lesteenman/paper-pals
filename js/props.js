@@ -87,8 +87,8 @@ const DRAW = {
   pot: (c, col) => { fill(c, 'M-84,-34L84,-34L70,78Q68,92 50,92L-50,92Q-68,92 -70,78Z', '#EDE6F5'); oval(c, 0, -36, 90, 26, '#D5CBE2'); oval(c, 0, -34, 74, 18, col); fill(c, 'M-60,4L60,4L54,54L-54,54Z', col); },
   gem: (c, col) => { fill(c, 'M-28,-50L28,-50L54,-14L0,56L-54,-14Z', col); fill(c, 'M-28,-50L0,-14L-54,-14ZM28,-50L54,-14L0,-14Z', shade(col, 0.4)); fill(c, 'M-22,-14L22,-14L0,50Z', shade(col, 0.2)); },
   crown: (c, col, n) => { fill(c, 'M-104,70L-116,-54L-58,-6L0,-84L58,-6L116,-54L104,70Q0,96 -104,70Z', C.yellow); for (const [x, y] of [[-116, -56], [0, -86], [116, -56]]) circ(c, x, y, 14, C.orange); pips(c, 0, 38, n, 0.9); },
-  puff: (c) => { circ(c, 0, 0, 56, '#FFC5D6'); for (let i = 0; i < 12; i++) circ(c, Math.cos((i / 12) * TAU) * 52, Math.sin((i / 12) * TAU) * 52, 13, '#FFC5D6'); box(c, -34, -20, 68, 38, 18, '#F277A8'); },
-  lipstick: (c) => { box(c, -24, 0, 48, 76, 8, C.ink); box(c, -20, -22, 40, 28, 4, C.yellow); fill(c, 'M-15,-20L-15,-62Q-10,-84 15,-76L15,-20Z', C.red); },
+  puff: (c, col, tint = '#FFC5D6') => { circ(c, 0, 0, 56, tint); for (let i = 0; i < 12; i++) circ(c, Math.cos((i / 12) * TAU) * 52, Math.sin((i / 12) * TAU) * 52, 13, tint); box(c, -34, -20, 68, 38, 18, '#F277A8'); },
+  lipstick: (c, col) => { box(c, -24, 0, 48, 76, 8, C.ink); box(c, -20, -22, 40, 28, 4, C.yellow); fill(c, 'M-15,-20L-15,-62Q-10,-84 15,-76L15,-20Z', col); },
   // craft
   engine: (c, col) => { box(c, -76, -20, 118, 56, 12, col); box(c, -76, -72, 60, 70, 10, col); box(c, -66, -60, 40, 34, 6, '#D8F1FA'); box(c, 8, -52, 24, 36, 5, C.ink); fill(c, 'M42,36L42,-4Q70,0 78,36Z', C.ink); face(c, 10, 6, 0.42, 'happy'); for (const [x, r] of [[-50, 22], [2, 16], [36, 16]]) { circ(c, x, 42, r, C.ink); circ(c, x, 42, r * 0.4, C.yellow); } },
   wagon: (c, col) => { fill(c, 'M-60,-26L60,-26L52,34L-52,34Z', col); for (const x of [-30, 30]) { circ(c, x, 42, 16, C.ink); circ(c, x, 42, 6, C.yellow); } },

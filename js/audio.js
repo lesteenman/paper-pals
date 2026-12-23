@@ -73,6 +73,10 @@ export const sfx = {
   fanfare: () => { [0, 2, 3, 5, 3, 5, 7].forEach((n, i) => { marimba(step(n + 2), i * 0.13, 0.34); marimba(step(n - 3), i * 0.13, 0.18); }); },
   inhale: () => { noise({ dur: 0.35, vol: 0.1, f: 700, to: 1500, attack: 0.25 }); tone(420, { to: 560, dur: 0.3, vol: 0.08, type: 'triangle' }); noise({ at: 0.42, dur: 0.35, vol: 0.13, f: 900, to: 2000, attack: 0.25 }); tone(480, { to: 680, at: 0.42, dur: 0.3, vol: 0.1, type: 'triangle' }); },
   sneeze: () => { noise({ dur: 0.3, vol: 0.5, f: 3800, to: 900, q: 0.7 }); tone(620, { to: 190, dur: 0.32, vol: 0.28, type: 'triangle' }); },
+  heartbeat: () => { tone(170, { to: 95, dur: 0.13, vol: 0.5, type: 'triangle' }); tone(140, { to: 80, at: 0.17, dur: 0.15, vol: 0.4, type: 'triangle' }); },
+  beep: () => tone(1250, { dur: 0.12, vol: 0.12, type: 'triangle' }),
+  glug: () => { tone(210, { to: 430, dur: 0.12, vol: 0.28 }); noise({ dur: 0.08, vol: 0.08, f: 700 }); },
+  squirt: () => noise({ dur: 0.4, vol: 0.2, f: 1400, to: 3600, q: 2, attack: 0.03 }),
   toot: () => { tone(523, { dur: 0.3, vol: 0.12, type: 'triangle' }); tone(659, { dur: 0.3, vol: 0.12, type: 'triangle' }); },
 };
 

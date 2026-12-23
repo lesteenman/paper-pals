@@ -43,7 +43,7 @@ const ctx = canvas.getContext('2d', { alpha: false });
 let scale = 1, offX = 0, offY = 0, quality = 1;
 
 export const stage = {
-  scene: null, time: 0, wipe: null, frameMs: 16, cacheId: 0,
+  scene: null, time: 0, wipe: null, fails: 0, home: null, frameMs: 16, cacheId: 0,
   get px() { return scale; },
   letterbox: '#2b1d3a',
 
@@ -107,7 +107,19 @@ export const stage = {
     ctx.restore();
   },
 
+  /** One bad frame is skipped. If a scene keeps failing it starts over, and if that fails too, back to the first scene. */
+  safeFrame(dt) {
+    try { this.frame(dt); this.fails = 0; } catch (e) {
+      console.error(e);
+      for (let i = 0; i < 20; i++) ctx.restore(); // undo whatever the broken frame left behind
+      this.fails++;
+      if (this.fails === 20) this.rescue(this.make); else if (this.fails === 40) this.rescue(this.home);
+    }
+  },
+  rescue(make) { this.wipe = null; this.make = make; try { this.scene = make(); } catch (e) { console.error(e); } },
+
   start(make) {
+    this.home = make;
     this.resize();
     addEventListener('resize', () => this.resize());
     this.go(make);
@@ -115,12 +127,12 @@ export const stage = {
     const loop = (now) => {
       const ms = now - last;
       last = now;
-      if (!this.paused) this.frame(Math.min(ms / 1000, 0.05));
+      requestAnimationFrame(loop); // first, so an error below can never stop the app
+      if (!this.paused) this.safeFrame(Math.min(ms / 1000, 0.05));
       // On a weak tablet, trade sharpness for smoothness, once or twice, never back.
       this.frameMs = lerp(this.frameMs, Math.min(ms, 60), 0.05);
       slow = this.frameMs > 21 ? slow + 1 : 0;
       if (slow > 90 && quality > 0.5) { quality *= 0.75; slow = -120; this.resize(); }
-      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
   },
