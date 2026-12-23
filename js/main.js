@@ -3,21 +3,41 @@ import { Scene, stage, W, H, TAU, ease, rand, pick } from './core.js';
 import { sfx, audio } from './audio.js';
 import { C, KEYS, Backdrop, paper, circ, box, fill, line, put, sprite, starPath } from './art.js';
 import { thing, shapeSticker } from './props.js';
-import { CAST, Character } from './character.js';
+import { FAMILY, PETS, Character, Pet } from './character.js';
 import { WORLDS } from './worlds.js';
 
 const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } } };
 
 Character.sound = sfx;
+Pet.sound = sfx;
+
+/** Grown-ups are drawn a little smaller than life, so that they fit where the children fit. */
+const FIT = { mum: 0.86, dad: 0.82 };
+/** How large a head really is on the stage: a measure that works for tall and small people alike. */
+const headScale = (k) => Math.abs(k.at('eyeR').x - k.at('eyeL').x) / (k.def.anchors.eyeR.at[0] - k.def.anchors.eyeL.at[0]);
 
 export const app = {
   won: new Set(store.get('won', [])),
-  turn: (Math.random() * CAST.length) | 0, // whose turn it is; every round someone else comes in
+  turn: (Math.random() * FAMILY.length) | 0, // whose turn it is; every round someone else comes in
   world: null,
-  /** The next kid in line; `next` counts on from there. `host: true` gives the world's own kid instead. */
-  kid({ next = 0, host = false, ...o } = {}) {
+  /**
+   * Someone for a game: the next person in line, `next` places further on, a certain one (`who`),
+   * or the world's own (`host`). `head` sets the size by the head instead of by the body.
+   */
+  kid({ next = 0, who, host = false, head, scale = 1, ...o } = {}) {
     const w = this.world;
-    return host ? new Character(CAST[w.host % CAST.length], { outfit: w.outfit, ...o }) : new Character(CAST[(this.turn + Number(next)) % CAST.length], o);
+    if (host && w.pets) return this.pet({ ...o, scale: scale * 1.15 });
+    if (host) { who = w.host; o.outfit = w.outfit; }
+    const def = FAMILY.find((d) => d.id === who) ?? FAMILY[(this.turn + Number(next)) % FAMILY.length];
+    const k = new Character(def, { ...o, scale: scale * (FIT[def.id] ?? 1) });
+    if (head) { const still = k.still; k.still = true; k.scale = 1; k.update(0); k.scale = head / headScale(k); k.still = still; k.update(0); }
+    return k;
+  },
+  /** The cat and the dog take turns, unless `who` says which. */
+  pet({ who, sit = true, ...o } = {}) {
+    const p = new Pet(PETS.find((d) => d.id === who) ?? PETS[this.turn % PETS.length], o);
+    p.sit = sit;
+    return p;
   },
   home() { stage.go(() => new Home(), W / 2, H / 2); },
   menu(w, x, y) { this.world = WORLDS.find((q) => q.id === w.id); stage.go(() => new Menu(this.world), x, y); },
@@ -37,10 +57,9 @@ const SIGNS = {
   hair(c, w) { put(c, thing('scissors', 'blue', 0.4), w * 0.29, -84, { scale: 0.95, rot: -0.7 }); put(c, thing('comb', 'yellow'), w * 0.26, 90, { scale: 0.95, rot: 0.15 }); },
   face(c, w) { put(c, thing('brush', 'red'), w * 0.27, -84, { scale: 1.2 }); put(c, thing('pot', 'blue'), w * 0.26, 94, { scale: 0.9 }); },
   craft(c, w, t) {
-    put(c, shapeSticker('house', t % 3.1 < 0.13), -w * 0.27, -14, { scale: 0.42, rot: -0.1 + Math.sin(t * 2) * 0.04 });
-    put(c, shapeSticker('star', t % 2.6 < 0.13), 0, 66, { scale: 0.4, rot: Math.sin(t * 2 + 1) * 0.06 });
-    put(c, shapeSticker('car', t % 3.7 < 0.13), w * 0.26, -40, { scale: 0.4, rot: 0.08 + Math.sin(t * 2 + 2) * 0.04 });
-    put(c, thing('scissors', 'red', 0.4), w * 0.3, 116, { scale: 0.8, rot: -0.5 });
+    put(c, shapeSticker('house', t % 3.1 < 0.13), -w * 0.3, -110, { scale: 0.3, rot: -0.1 + Math.sin(t * 2) * 0.04 });
+    put(c, shapeSticker('star', t % 2.6 < 0.13), 0, -76, { scale: 0.29, rot: Math.sin(t * 2 + 1) * 0.06 });
+    put(c, thing('scissors', 'red', 0.4), w * 0.29, -112, { scale: 0.9, rot: -0.6 });
   },
 };
 
@@ -57,9 +76,12 @@ class Home extends Scene {
     const gap = 36, cw = (W - gap * 2) / 3, ch = 432;
     this.cards = WORLDS.map((w, i) => {
       const top = i < 3, x = top ? cw / 2 + i * (cw + gap) : W / 2 + (i - 3.5) * (cw + gap), y = top ? 40 + ch / 2 : 1000 - 40 - ch / 2;
-      const kid = w.id === 'craft' ? null : new Character(CAST[w.host], { x: -cw * 0.17, y: ch / 2 + 26, scale: 0.56, outfit: w.outfit });
+      let kid;
+      if (w.pets) kid = app.pet({ who: 'dog', x: -cw * 0.2, y: ch / 2 - 30, scale: 0.86 });
+      else { kid = app.kid({ who: w.host, x: -cw * 0.17, y: 0, head: 0.68, outfit: w.outfit }); kid.y = -18 - kid.at('nose').y; }
+      const cat = w.pets ? app.pet({ who: 'cat', x: cw * 0.24, y: ch / 2 - 26, scale: 0.8, flip: true }) : null;
       const pic = sprite('card|' + w.id, 700, (c) => { c.beginPath(); c.roundRect(-cw / 2, -ch / 2, cw, ch, 46); c.clip(); const k = ch / H; c.translate(-cw / 2, -ch / 2); c.scale(k, k); w.room(c, cw / k); });
-      return { w, x, y, cw, ch, kid, pic, born: 0, hop: 0 };
+      return { w, x, y, cw, ch, kid, cat, pic, born: 0, hop: 0 };
     });
     this.cards.forEach((q, i) => this.after(0.15 + i * 0.09, () => { this.tween(q, { born: 1 }, 0.5, ease.back); sfx.note(i, 0.12); }));
     this.nextWave = 1.5;
@@ -67,13 +89,13 @@ class Home extends Scene {
   down(p) {
     if (Math.hypot(p.x - (W - 62), p.y - 900) < 75) { audio.toggle(); sfx.tap(); return; }
     const q = this.cards.find((o) => Math.abs(p.x - o.x) < o.cw / 2 && Math.abs(p.y - o.y) < o.ch / 2);
-    if (q) { sfx.yes(); q.kid?.play('cheer'); this.tween(q, { hop: 1 }, 0.4, ease.lin, () => { q.hop = 0; }); this.after(0.3, () => app.menu(q.w, q.x, q.y)); return; }
+    if (q) { sfx.yes(); q.kid.play('cheer'); q.cat?.play('cheer'); this.tween(q, { hop: 1 }, 0.4, ease.lin, () => { q.hop = 0; }); this.after(0.3, () => app.menu(q.w, q.x, q.y)); return; }
     this.burst(p.x, p.y, 5, { kind: 'star', color: '#fff', speed: 250, size: 14 }); sfx.note((p.x / 120) | 0, 0.15);
   }
   update(dt) {
-    for (const q of this.cards) q.kid?.update(dt);
+    for (const q of this.cards) { q.kid.update(dt); q.cat?.update(dt); }
     this.nextWave -= dt;
-    if (this.nextWave < 0) { this.nextWave = rand(3, 5); const k = pick(this.cards.filter((q) => q.kid && !q.kid.action)); k?.kid.play(pick(['wave', 'giggle', 'nod'])); }
+    if (this.nextWave < 0) { this.nextWave = rand(3, 5); const k = pick(this.cards.filter((q) => !q.kid.action)); k?.kid.play(pick(['wave', 'giggle', 'nod'])); }
   }
   draw(c) {
     this.back.draw(c);
@@ -84,7 +106,7 @@ class Home extends Scene {
       box(c, -cw / 2 - 2, -ch / 2 - 2, cw + 4, ch + 4, 48, '#FFFDF6');
       put(c, q.pic, 0, 0, { lift: 0 });
       c.save(); c.beginPath(); c.roundRect(-cw / 2, -ch / 2, cw, ch, 46); c.clip();
-      q.kid?.draw(c, { shadow: false }); SIGNS[q.w.id](c, cw, this.t);
+      if (q.cat) SIGNS[q.w.id](c, cw, this.t); q.kid.draw(c, { shadow: !!q.cat }); q.cat?.draw(c); if (!q.cat) SIGNS[q.w.id](c, cw, this.t);
       c.restore();
       c.beginPath(); c.roundRect(-cw / 2 + 5, -ch / 2 + 5, cw - 10, ch - 10, 42); c.strokeStyle = '#FFFDF6'; c.lineWidth = 14; c.stroke();
       c.restore();
@@ -101,19 +123,23 @@ class Menu extends Scene {
     this.r = Math.min(138, gap * 0.45);
     this.games = w.games.map((g, i) => ({ g, x: W / 2 + (i - (n - 1) / 2) * gap, y: 330 + (i % 2 ? 46 : -20), born: 0, hop: 0 }));
     this.games.forEach((q, i) => this.after(0.2 + i * 0.09, () => { this.tween(q, { born: 1 }, 0.5, ease.back); sfx.note(i, 0.12); }));
-    this.kid = app.kid({ x: W / 2, y: 975, scale: 0.72, host: true });
-    this.after(0.8, () => this.kid.play('wave'));
+    this.kid = app.kid({ x: W / 2, y: 975, scale: w.host === 'dad' ? 0.64 : 0.7, host: true });
+    // The pets come along: both in their own world, one of them everywhere else.
+    const side = Math.min(420, W * 0.33);
+    if (w.pets) { this.kid = app.pet({ who: 'dog', x: W / 2 - 190, y: 965, scale: 1.05 }); this.pet = app.pet({ who: 'cat', x: W / 2 + 200, y: 965, scale: 1, flip: true }); } else { app.turn++; this.pet = app.pet({ x: W / 2 + side, y: 965, scale: 0.85, flip: true }); }
+    this.after(0.8, () => { this.kid.play('wave'); this.pet.play('nod'); });
   }
   down(p) {
     if (p.x < 140 && p.y < 140) { sfx.tap(); app.home(); return; }
     const q = this.games.find((o) => Math.hypot(p.x - o.x, p.y - o.y) < this.r + 12);
     if (q) { sfx.yes(); this.tween(q, { hop: 1 }, 0.35, ease.lin); this.after(0.12, () => app.play(q.g, q.x, q.y)); return; }
+    if (this.pet.hit(p.x, p.y)) { this.pet.play('giggle'); sfx.giggle(); return; }
     if (this.kid.hit(p.x, p.y)) { if (Math.random() < 0.35) { sfx.inhale(); this.kid.play('sneeze', { at: () => { const m = this.kid.at('mouth'); this.burst(m.x, m.y, 16, { kind: 'bubble', color: '#BFE6F5', speed: 700, size: 12 }); } }); } else { this.kid.play('giggle'); sfx.giggle(); } }
   }
-  update(dt) { this.kid.update(dt); }
+  update(dt) { this.kid.update(dt); this.pet.update(dt); }
   draw(c) {
     this.back.draw(c);
-    this.kid.draw(c);
+    this.kid.draw(c); this.pet.draw(c);
     for (const q of this.games) {
       const k = Math.max(0.01, q.born) * (1 + Math.sin(this.t * 2 + q.x) * 0.015 + Math.sin(q.hop * Math.PI) * 0.12) * (this.r / 125);
       c.save(); c.translate(q.x, q.y); c.scale(k, k);
@@ -131,7 +157,10 @@ class Party extends Scene {
   constructor(g) {
     super();
     this.g = g; this.back = new Backdrop((c, full) => { g.world.room(c, full); c.fillStyle = 'rgba(45,20,70,.28)'; c.fillRect(0, 0, full, H); });
-    this.kid = app.kid({ x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance'); this.things = []; this.pops = 0; this.wait = 0; this.left = 9;
+    this.kid = app.kid({ x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance');
+    this.pets = [app.pet({ who: 'dog', x: W / 2 - 330, y: 950, scale: 0.95, sit: false }), app.pet({ who: 'cat', x: W / 2 + 330, y: 950, scale: 0.95, sit: false, flip: true })];
+    for (const q of this.pets) q.play('dance');
+    this.things = []; this.pops = 0; this.wait = 0; this.left = 9;
     this.after(0.4, () => { sfx.fanfare(); this.burst(W / 2, 300, 70, { speed: 1000, lift: 300, life: 2 }); });
   }
   down(p) {
@@ -139,7 +168,7 @@ class Party extends Scene {
     if (i >= 0) { const [o] = this.things.splice(i, 1); sfx.pop(); sfx.note(this.pops++); this.burst(o.x, o.y, 18, { speed: 520 }); } else if (this.kid.hit(p.x, p.y)) { sfx.giggle(); this.burst(p.x, p.y, 8, { kind: 'star', color: C.yellow }); }
   }
   update(dt) {
-    this.kid.update(dt); this.left -= dt; this.wait -= dt;
+    this.kid.update(dt); for (const q of this.pets) q.update(dt); this.left -= dt; this.wait -= dt;
     if (this.wait <= 0 && this.left > 2) { this.wait = 0.45; const left = Math.random() < 0.5; this.things.push({ x: left ? rand(100, W / 2 - 220) : rand(W / 2 + 220, W - 100), y: H + 100, v: rand(210, 320), s: rand(1.1, 1.4), sp: thing('balloon', pick(KEYS)), k: rand(9) }); }
     for (const o of this.things) { o.y -= o.v * dt; o.x += Math.sin(this.t * 2 + o.k) * 30 * dt; }
     if (this.left <= 0 && !this.locked) app.menu(this.g.world);
@@ -147,6 +176,7 @@ class Party extends Scene {
   draw(c) {
     this.back.draw(c);
     c.save(); c.translate(W / 2, 520); c.rotate(this.t * 0.25); for (let i = 0; i < 10; i++) { c.rotate(TAU / 10); fill(c, 'M0,0L-110,-1100L110,-1100Z', 'rgba(255,240,180,.1)'); } c.restore();
+    for (const q of this.pets) q.draw(c);
     this.kid.draw(c);
     for (const o of this.things) put(c, o.sp, o.x, o.y, { scale: o.s, rot: Math.sin(this.t * 2 + o.k) * 0.12 });
   }
