@@ -157,7 +157,7 @@ class Party extends Scene {
   constructor(g) {
     super();
     this.g = g; this.back = new Backdrop((c, full) => { g.world.room(c, full); c.fillStyle = 'rgba(45,20,70,.28)'; c.fillRect(0, 0, full, H); });
-    this.kid = app.kid({ x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance');
+    this.kid = app.kid({ who: g.guest, x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance'); // a patient who got better dances at the party
     this.pets = [app.pet({ who: 'dog', x: W / 2 - 330, y: 950, scale: 0.95, sit: false }), app.pet({ who: 'cat', x: W / 2 + 330, y: 950, scale: 0.95, sit: false, flip: true })];
     for (const q of this.pets) q.play('dance');
     this.things = []; this.pops = 0; this.wait = 0; this.left = 9;
