@@ -7,6 +7,7 @@ import { Match, Follow, Maze, Rub, Pop, dots } from './games.js';
 import { sfx } from './audio.js';
 import { closeUp, glue, rel } from './close.js';
 import { paintRound, makeupRound, Free } from './paint.js';
+import { Bite, mouseIcon } from './bite.js';
 import { Doctor } from './doctor.js';
 import { bag, tool } from './tools.js';
 import { Care, shaveRound, teethRound, mumHairRound, kidsHairRound, ICONS } from './routine.js';
@@ -319,6 +320,7 @@ export const WORLDS = [
         } },
       { id: 'bears', play: Match, icon: (c) => { put(c, thing('house3', 'pink', 1), 24, -6, { scale: 1 }); put(c, thing('bear', 'orange', 1), -50, 40, { scale: 0.55 }); },
         round(lv, sc) { const n = lv ? 3 : 2, set = shuffle(lv ? sizes : [sizes[0], sizes[2]]), hc = colors(n), xs = spread(n, 330, W - 40), bc = pick(['brown', 'orange', 'pink']); return { tray: true, kid: stand(sc.app), targets: set.map(([k, s], i) => ({ key: k, x: xs[i], y: 890 - 95 * s * 1.35, r: 130 + 30 * s, scale: s * 1.35, sprite: thing('house3', hc[i], 1), drop: [0, 35 * s], stick: s * 0.52 })), items: scramble(set).map(([k, s], i) => ({ key: k, x: spread(n, 170, W - 170)[i], y: 295, sprite: thing('bear', bc, 1), scale: s * 1.1 })) }; } },
+      { id: 'bite', play: Bite, icon: mouseIcon, round: () => ({}) },
       { id: 'balloons', play: Pop, count: true, fxKind: 'confetti', icon: (c) => { put(c, thing('balloon', 'red'), -36, 4, { scale: 0.85, rot: -0.15 }); put(c, thing('balloon', 'blue'), 38, -14, { scale: 0.85, rot: 0.15 }); },
         round: (lv, sc) => { const n = [5, 7, 10][lv]; return { n, rise: true, kid: lv === 1 ? sc.app.pet({ who: 'cat', x: W / 2, y: 965, scale: 1.2 }) : sc.app.kid({ x: W / 2, y: 975, scale: 0.7 }), spawn: () => { const col = pick(KEYS); return { x: rand(150, W - 150), y: H + rand(80, 420), vx: 0, vy: -rand(120, 190), color: C[col], sprite: thing('balloon', col), scale: rand(1.05, 1.4) }; } }; } },
     ],
