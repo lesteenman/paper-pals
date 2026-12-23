@@ -6,7 +6,7 @@
 //   Pop: tap things
 // Rules for all: nothing can be lost, a wrong try floats back, and after a few idle seconds
 // a ghost hand shows what to do. hint() returns that gesture, and the tests play it too.
-import { Scene, stage, W, H, EDGE, TAU, clamp, lerp, rand, pick, dist, ease, Track } from './core.js';
+import { Scene, stage, W, H, EDGE, TAU, clamp, lerp, rand, pick, shuffle, dist, ease, Track } from './core.js';
 import { sfx, sayNumber } from './audio.js';
 import { C, circ, line, fill, starPath, box, put, sprite, silhouette, Backdrop } from './art.js';
 import { thing } from './props.js';
@@ -277,10 +277,13 @@ export function dots(c, st, col = 'rgba(255,255,255,.9)', r = 8, gap = 36) {
 }
 
 // ------------------------------------------------------------------ Maze
-/** round() → { cols, rows, hero(c, dir, t), goal: sprite, skin: { wall, floor, edge, dash }, kid? } */
+const padlock = () => sprite('padlock', 150, (c) => { line(c, 'M-24,-8V-26A24,24 0 0 1 24,-26V-8', '#8A8FA6', 13); box(c, -38, -10, 76, 58, 14, C.yellow); circ(c, 0, 13, 9, C.ink); box(c, -4, 14, 8, 20, 4, C.ink); }, { edge: 8 });
+/** round() → { cols, rows, hero(c, dir, t), goal: sprite, skin: { floor, edge, dash }, kid?, fetch?, follow? }
+ *  fetch: sprites to pick up on the way; the goal stays locked until all are in. follow: they trail behind the hero.
+ *  Without cols, as many as fit. */
 export class Maze extends Play {
   setup(r) {
-    Object.assign(this, { kid: null }, r);
+    Object.assign(this, { kid: null, fetch: null, follow: false }, r, { cols: r.cols ?? Math.floor((W - 250) / (850 / r.rows)) });
     const { cols, rows } = this, n = cols * rows;
     this.open = Array.from({ length: n }, () => new Set());
     const seen = new Set([0]), stack = [0];
@@ -296,11 +299,25 @@ export class Maze extends Play {
     // Start at the left, finish at whatever is furthest away.
     this.start = pick(Array.from({ length: rows }, (_, i) => i * cols));
     const d = this.far(this.start); this.end = d.indexOf(Math.max(...d));
-    this.a = this.start; this.b = null; this.f = 0; this.dir = 1; this.finger = null; this.walk = 0; this.arrive = 0;
-    this.gems = [];
-    for (let i = 0; i < n; i++) if (i !== this.start && i !== this.end && this.open[i].size === 1) this.gems.push({ i, got: false });
+    this.a = this.start; this.b = null; this.f = 0; this.dir = 1; this.finger = null; this.walk = 0; this.arrive = 0; this.done = false; this.shake = 0;
+    this.trail = [this.node(this.start)]; // where the hero has been, newest last
+    const ends = Array.from({ length: n }, (_, i) => i).filter((i) => i !== this.start && i !== this.end && this.open[i].size === 1);
+    this.gems = this.fetch ? [] : ends.map((i) => ({ i, got: false }));
+    this.stops = this.fetch ? this.hide(ends, n) : [];
+    this.hintAfter = this.fetch ? 10 : 5; // the hand gives the way through a hard maze away
     this.roads = null;
   }
+  /** Puts what must be fetched in dead ends, away from the start, the goal and each other. */
+  hide(ends, n) {
+    const taken = [this.start, this.end], all = [...shuffle(ends), ...shuffle(Array.from({ length: n }, (_, i) => i))];
+    const from = new Map(), away = (i) => { if (!from.has(i)) from.set(i, this.far(i)); return from.get(i); };
+    return this.fetch.map((sp) => {
+      let i; for (let gap = 5; i === undefined; gap--) i = all.find((k) => !taken.includes(k) && taken.every((q) => away(q)[k] >= gap));
+      taken.push(i);
+      return { i, sp, got: false, pop: 0 };
+    });
+  }
+  get shut() { return this.stops.some((o) => !o.got); }
   far(from) { const d = Array(this.cols * this.rows).fill(-1); d[from] = 0; const q = [from]; for (const a of q) for (const b of this.open[a]) if (d[b] < 0) { d[b] = d[a] + 1; q.push(b); } return d; }
   node(i) { return { x: this.x0 + (i % this.cols) * this.size, y: this.y0 + ((i / this.cols) | 0) * this.size }; }
   get pos() { const a = this.node(this.a); if (this.b === null) return a; const b = this.node(this.b); return { x: lerp(a.x, b.x, this.f), y: lerp(a.y, b.y, this.f) }; }
@@ -309,20 +326,24 @@ export class Maze extends Play {
   up(p) { if (this.finger?.id === p.id) this.finger = null; }
   update(dt) {
     this.kid?.lookAt(this.pos);
-    if (this.a === this.end && this.b === null) return;
-    if (!this.finger) return;
-    let left = Math.min(1300, dist(this.pos.x, this.pos.y, this.finger.x, this.finger.y) * 12) * dt, guard = 8;
+    this.shake = Math.max(0, this.shake - dt * 1.6);
+    if (this.done || !this.finger) return;
+    // A finger that cut a corner or ran ahead is followed along the road, as long as that is only a few steps.
+    const cx = clamp(Math.round((this.finger.x - this.x0) / this.size), 0, this.cols - 1), cy = clamp(Math.round((this.finger.y - this.y0) / this.size), 0, this.rows - 1);
+    const under = cy * this.cols + cx, d = this.far(under), near = (i) => d[i] > 0 && d[i] <= 4;
+    let left = Math.min(1300, Math.max(dist(this.pos.x, this.pos.y, this.finger.x, this.finger.y), near(this.a) ? (d[this.a] - 1) * this.size * 0.7 : 0) * 12) * dt, guard = 8;
     while (this.finger && left > 0.5 && guard--) { // arriving at the exit lets go of the finger
       const p = this.pos, fx = this.finger.x - p.x, fy = this.finger.y - p.y;
       if (this.b === null) {
-        let best = null, bd = 18; // how far the finger must lead before the hero sets off
-        for (const k of this.open[this.a]) { const q = this.node(k), d = (fx * (q.x - p.x) + fy * (q.y - p.y)) / this.size; if (d > bd) { bd = d; best = k; } }
+        let best = near(this.a) ? [...this.open[this.a]].find((k) => d[k] < d[this.a]) : null, bd = 18; // how far the finger must lead before the hero sets off
+        if (best === null) for (const k of this.open[this.a]) { const q = this.node(k), lead = (fx * (q.x - p.x) + fy * (q.y - p.y)) / this.size; if (lead > bd) { bd = lead; best = k; } }
         if (best === null) break;
         this.b = best; this.f = 0;
       }
       const a = this.node(this.a), b = this.node(this.b), ux = (b.x - a.x) / this.size, uy = (b.y - a.y) / this.size, along = fx * ux + fy * uy;
       if (Math.abs(ux) > 0.5 && Math.abs(along) > 6) this.dir = Math.sign(along * ux);
-      const go = clamp(along, -left, left), nf = this.f + go / this.size;
+      const on = near(this.a) && near(this.b) ? Math.sign(d[this.a] - d[this.b]) : 0; // which end of this stretch leads to the finger
+      const go = on ? on * left : clamp(along, -left, left), nf = this.f + go / this.size;
       if (Math.abs(go) < 0.5) {
         // Pressed against a corner: slip the last bit to the junction if the finger wants to turn.
         const side = Math.abs(fx * uy) + Math.abs(fy * ux);
@@ -333,13 +354,23 @@ export class Maze extends Play {
       // Close enough counts as there, so nobody has to hit a junction exactly.
       if (nf >= 1 || (go > 0 && nf > 0.88)) this.arriveAt(this.b); else if (nf <= 0 || (go < 0 && nf < 0.12)) { this.b = null; this.f = 0; } else this.f = nf;
     }
+    if (this.follow) {
+      const p = this.pos, q = this.trail[this.trail.length - 1];
+      if (dist(p.x, p.y, q.x, q.y) > 5) { this.trail.push(p); if (this.trail.length > 400) this.trail.shift(); }
+    }
   }
   arriveAt(i) {
     this.a = i; this.b = null; this.f = 0;
     const p = this.node(i), g = this.gems.find((q) => q.i === i && !q.got);
-    sfx.note(this.far(this.start)[i], 0.16);
+    sfx.note(this.far(this.start)[i] % 15, 0.16);
     if (g) { g.got = true; sfx.sparkle(); this.burst(p.x, p.y, 12, { kind: 'star', color: C.yellow, speed: 380 }); }
-    if (i === this.end) { this.finger = null; sfx.toot(); this.tween(this, { arrive: 1 }, 0.5, ease.in); this.burst(p.x, p.y, 24, { kind: 'star' }); this.after(0.4, () => this.win()); }
+    const o = this.stops.find((q) => q.i === i && !q.got);
+    if (o) {
+      o.got = true; this.tween(o, { pop: 1 }, 0.6, ease.out); sfx.pop(); this.burst(p.x, p.y, 16, { kind: 'star', speed: 420 });
+      if (!this.shut) { const e = this.node(this.end); this.after(0.35, () => { sfx.sparkle(); this.burst(e.x, e.y, 26, { kind: 'star', color: C.yellow, speed: 460 }); }); }
+    }
+    if (i === this.end && this.shut) { if (!this.shake) { this.shake = 1; sfx.squeak(); } return; } // not everything is in yet
+    if (i === this.end) { this.done = true; this.finger = null; sfx.toot(); this.tween(this, { arrive: 1 }, 0.5, ease.in); this.burst(p.x, p.y, 24, { kind: 'star' }); this.after(0.4, () => this.win()); }
   }
   draw(c) {
     const s = this.skin, w = this.size * 0.6;
@@ -350,17 +381,42 @@ export class Maze extends Play {
     if (s.dash) { c.setLineDash([24, 30]); line(c, road, s.dash, 7); c.setLineDash([]); }
     for (const g of this.gems) if (!g.got) { const p = this.node(g.i); c.save(); c.translate(p.x, p.y + Math.sin(this.t * 3 + g.i) * 5); c.scale(this.size / 200, this.size / 200); fill(c, starPath(30), C.yellow); line(c, starPath(30), C.yellow, 12); c.restore(); }
     const e = this.node(this.end), k = this.size / 230;
-    put(c, this.goal, e.x, e.y - 14, { scale: k * (1.05 + Math.sin(this.t * 4) * 0.04) });
+    for (const o of this.stops) if (!o.got) { const q = this.node(o.i); put(c, o.sp, q.x, q.y - 8 - Math.abs(Math.sin(this.t * (this.shake ? 12 : 3) + o.i)) * (this.shake ? 24 : 7), { scale: k * 0.95 }); }
+    const no = Math.sin(this.shake * TAU * 3) * this.shake * 12;
+    put(c, this.goal, e.x + no, e.y - 14, { scale: k * (this.shut ? 1 : 1.05 + Math.sin(this.t * 4) * 0.04) });
+    if (this.shut) put(c, padlock(), e.x + no, e.y + 22 * k, { scale: k * 1.1 });
+    if (this.follow) this.stops.filter((o) => o.got).forEach((o, i) => { const q = this.behind((i + 1) * this.size * 0.62); put(c, o.sp, q.x, q.y - 8, { scale: k * 0.95 * (1 - this.arrive), lift: 4 }); });
+    if (this.stops.length) this.drawFetched(c);
     const p = this.pos;
     c.save(); c.translate(p.x, p.y - Math.abs(Math.sin(this.walk / 40)) * 8 - 8); c.scale(k * (1 - this.arrive), k * (1 - this.arrive)); this.hero(c, this.dir, this); c.restore();
   }
+  /** The place `d` back along the way the hero came. */
+  behind(d) {
+    let p = this.pos;
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      const q = this.trail[i], s = dist(p.x, p.y, q.x, q.y);
+      if (s >= d) return { x: lerp(p.x, q.x, d / s), y: lerp(p.y, q.y, d / s) };
+      d -= s; p = q;
+    }
+    return p;
+  }
+  /** At the top: what is in already, and in grey what is still out there. */
+  drawFetched(c) {
+    const n = this.stops.length, x = W / 2 - (n - 1) * 52;
+    box(c, x - 58, 10, (n - 1) * 104 + 116, 104, 52, 'rgba(255,253,246,.75)');
+    [...this.stops].sort((a, b) => b.got - a.got).forEach((o, i) => {
+      if (o.got) put(c, o.sp, x + i * 104, 62, { scale: 0.42 * (1 + Math.sin(o.pop * Math.PI) * 0.5), lift: 3 });
+      else silhouette(c, o.sp, x + i * 104, 62, { scale: 0.42 * (1 + this.shake * 0.2), alpha: 0.28 });
+    });
+  }
   hint() {
-    if (this.a === this.end) return null;
-    const d = this.far(this.end), out = [this.pos];
+    if (this.done) return null;
+    const here = this.far(this.a), todo = this.stops.filter((o) => !o.got).sort((p, q) => here[p.i] - here[q.i]), to = todo[0]?.i ?? this.end;
+    const d = this.far(to), out = [this.pos];
     let a = this.a;
     if (this.b !== null && d[this.b] < d[a]) a = this.b;
     if (this.b !== null) out.push(this.node(a));
-    for (let i = 0; i < 3 && a !== this.end; i++) { a = [...this.open[a]].find((k) => d[k] < d[a]); out.push(this.node(a)); }
+    for (let i = 0; i < 3 && a !== to; i++) { a = [...this.open[a]].find((k) => d[k] < d[a]); out.push(this.node(a)); }
     return out;
   }
 }
