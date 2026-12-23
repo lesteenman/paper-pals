@@ -158,7 +158,7 @@ function washRound(lv, sc) {
   const foam = (c, s, k) => { if (k <= 0) return; for (let i = 0; i < 6; i++) { const a = i * 1.05 + s.seed, r = (34 + (i % 3) * 12) * Math.min(1, k * 1.2), w = Math.sin(sc.t * 2 + i + s.seed) * 3; circ(c, s.x + Math.cos(a) * 36 * k, s.y + 5 + Math.sin(a) * 28 * k + w, r, 'rgba(150,190,220,.5)'); } for (let i = 0; i < 6; i++) { const a = i * 1.05 + s.seed, r = (32 + (i % 3) * 12) * Math.min(1, k * 1.2), w = Math.sin(sc.t * 2 + i + s.seed) * 3; circ(c, s.x + Math.cos(a) * 36 * k, s.y + Math.sin(a) * 28 * k + w, r, i % 2 ? '#fff' : '#F0F8FF'); } };
   kid.face.eyes = 'happy';
   return {
-    kid,
+    kid, marks: true,
     phases: [
       { spots: spots(), tool: thing('sponge'), snd: 'squeak', work: 190, fx: { kind: 'bubble', color: '#BFE6F5', speed: 220, g: -160, size: 20 }, draw: (c, s, k) => foam(c, s, k), show: (p) => p === 0 },
       { spots: spots(), tool: thing('shower'), snd: 'brush', work: 170, fx: { kind: 'dot', color: '#6FC3EA', speed: 260, size: 9 }, draw: (c, s, k) => foam(c, s, 1 - k), show: (p) => p === 1 },

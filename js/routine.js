@@ -9,6 +9,7 @@ import { sfx } from './audio.js';
 import { C, shade, circ, line, fill, oval, put, starPath, Backdrop } from './art.js';
 import { thing } from './props.js';
 import { Play } from './games.js';
+import { Meter, TICK, todo } from './meter.js';
 import { bathroom, care, hairbox, CLIPS } from './bathroom.js';
 
 export class Care extends Play {
@@ -18,6 +19,7 @@ export class Care extends Play {
     this.back = new Backdrop((c, w) => bathroom(c, w, night));
   }
   setup(r) {
+    this.meter ??= new Meter();
     Object.assign(this, { kid: null, rest: { x: W * 0.84, y: H * 0.58 }, under: null, over2: null, tick: null, finish: null, finger: null, held: null, busy: false, at: -1, items: [], acc: 0, x: W + 250, y: H * 0.58 }, r);
     this.next();
   }
@@ -27,17 +29,19 @@ export class Care extends Play {
   toStage(q) { return this.kid.at([q.x, q.y], 'head'); }
 
   next() {
-    this.at++; this.busy = false; this.acc = 0; this.finger = null; this.idle = Math.min(this.idle, 2);
+    this.at++; this.busy = false; this.acc = 0; this.k = 0; this.finger = null; this.idle = Math.min(this.idle, 2);
     const s = this.st;
     if (!s) { this.busy = true; this.after(this.finish?.() ?? 0.2, () => this.win(2.4)); return; }
-    s.begin?.();
+    s.begin?.(); this.meter.start();
+    if (s.eager) this.idle = 3.5; // show it soon: this one isn't obvious
     if (s.cells) { for (const q of s.cells) q.k = 0; this.x = W + 250; this.y = this.rest.y; }
     if (s.items) s.items.forEach((o, i) => { Object.assign(o, { hx: o.x, hy: o.y, s: 0, lift: 0, rot: 0, seed: rand(9), state: 'idle' }); this.items.push(o); if (s.again) o.s = o.scale; else this.after(0.1 + i * 0.09, () => { this.tween(o, { s: o.scale ?? 1 }, 0.45, ease.back); sfx.note(i, 0.12); }); });
   }
   done() {
     if (this.busy) return;
     this.busy = true; this.finger = null;
-    const wait = this.st.end?.() ?? 0.5;
+    const s = this.st, wait = Math.max(s.end?.() ?? 0.5, s.cells ? TICK + 0.1 : 0);
+    if (s.cells) { const m = s.cells.map((q) => this.toStage(q)), avg = (k) => m.reduce((v, q) => v + q[k], 0) / m.length; this.meter.tick(avg('x'), avg('y')); this.burst(avg('x'), avg('y'), 18, { kind: 'star', color: [C.yellow, '#fff'], speed: 620, size: 18 }); }
     if (this.at < this.steps.length - 1) sfx.yes();
     this.after(wait, () => this.next());
   }
@@ -50,7 +54,10 @@ export class Care extends Play {
     if (this.held) return;
     let best = null, bd = 120;
     for (const o of this.items) if (o.state === 'idle' || (o.state === 'on' && s.again)) { const q = o.state === 'on' ? this.toStage(o.u) : o, d = dist(p.x, p.y, q.x, q.y) + (o.state === 'on' ? 40 : 0); if (d < bd) { bd = d; best = o; } }
-    if (!best) { this.poke(p); return; }
+    // The other way round is fine too: `carry` is what the things go onto, and it can be brought to them.
+    const b = s.carry;
+    if (!best && b?.state === 'idle' && dist(p.x, p.y, b.x + 70, b.y + 60) < 180) { b.state = 'held'; this.held = { id: p.id, o: b, x: p.x, y: p.y, dx: b.x - p.x, dy: b.y - p.y }; sfx.pick(); return; }
+    if (!best) { this.poke(p); if (s.eager) this.idle = 5; return; } // not that: show how, right away
     if (best.state === 'on') Object.assign(best, this.toStage(best.u));
     best.state = 'held'; this.held = { id: p.id, o: best, x: p.x, y: p.y }; this.tween(best, { lift: 1 }, 0.15); sfx.pick();
     this.items.push(...this.items.splice(this.items.indexOf(best), 1));
@@ -63,12 +70,18 @@ export class Care extends Play {
     if (f?.id !== p.id) return;
     this.held = null;
     const o = f.o;
+    if (o === s?.carry && !this.busy) {
+      const t = this.items.filter((q) => q.state === 'idle').sort((a, b) => dist(a.x, a.y, o.x, o.y) - dist(b.x, b.y, o.x, o.y))[0];
+      o.state = 'back'; this.tween(o, { x: o.hx, y: o.hy, rot: 0 }, 0.4, ease.out, () => { o.state = 'idle'; });
+      if (t && Math.min(dist(t.x, t.y, o.x, o.y), dist(t.x, t.y, f.x, f.y)) < 190) this.land(t, s.target()); else { sfx.back(); this.idle = 5; }
+      return;
+    }
     if (s && !this.busy) {
       if (s.target) { const t = s.target(); if (Math.min(dist(o.x, o.y, t.x, t.y), dist(f.x, f.y, t.x, t.y)) < t.r) { this.land(o, t); return; } } else {
         const u = s.onto(this.toHead(o)) ?? s.onto(this.toHead(f));
         if (u) { o.state = 'on'; o.u = u; o.lift = 0; o.pop = 0; this.tween(o, { pop: 1 }, 0.4, ease.lin); s.each?.(o); sfx.pop(); sfx.note(this.items.filter((q) => q.state === 'on').length + 2); this.burst(o.x, o.y, 9, { kind: 'star', color: [C.yellow, '#fff'], speed: 380, size: 15 }); if (!this.items.some((q) => q.state === 'idle' || q.state === 'back')) this.done(); return; }
       }
-      sfx.back();
+      sfx.back(); if (s.eager) this.idle = 5;
     }
     o.state = 'back'; this.tween(o, { x: o.hx, y: o.hy, lift: 0, rot: 0 }, 0.4, ease.out, () => { o.state = 'idle'; });
   }
@@ -85,10 +98,10 @@ export class Care extends Play {
     const s = this.st, f = this.finger, k = Math.min(1, dt * (f ? 26 : 5));
     const home = s?.cells && !this.busy ? this.rest : { x: W + 300, y: this.rest.y };
     this.x = lerp(this.x, f ? f.x : home.x, k); this.y = lerp(this.y, f ? f.y : home.y, k);
-    this.tick?.(dt);
+    this.tick?.(dt); this.meter.update(dt);
     this.kid.lookAt(this.kid.face.eyes || this.busy ? null : f ? this : this.held?.o ?? null);
     const h = this.held;
-    if (h) { const o = h.o, q = Math.min(1, dt * 26), nx = lerp(o.x, h.x, q); o.rot = lerp(o.rot, clamp((nx - o.x) / Math.max(dt, 0.004) / 5000, -0.35, 0.35), 0.2); o.x = nx; o.y = lerp(o.y, h.y - 26, q); }
+    if (h) { const o = h.o, q = Math.min(1, dt * 26), nx = lerp(o.x, h.x + (h.dx ?? 0), q); o.rot = lerp(o.rot, clamp((nx - o.x) / Math.max(dt, 0.004) / 5000, -0.35, 0.35), 0.2); o.x = nx; o.y = lerp(o.y, h.y + (h.dy ?? -26), q); }
     if (!f || !s?.cells || this.busy) return;
     const d = dist(f.x, f.y, f.lx, f.ly), n = Math.max(1, Math.ceil(d / 22)), a = this.toHead({ x: f.lx, y: f.ly }), b = this.toHead(f);
     let hit = 0;
@@ -100,7 +113,7 @@ export class Care extends Play {
     }
     f.lx = f.x; f.ly = f.y;
     const all = s.cells.reduce((v, q) => v + q.k, 0) / s.cells.length;
-    s.progress?.(all);
+    s.progress?.(all); this.k = all / (s.enough ?? 0.93);
     this.acc += hit > 0 ? d + dt * 60 : 0;
     if (this.acc > (s.beat ?? 90)) { this.acc = 0; sfx[s.snd ?? 'brush'](); sfx.note(Math.round(all * 9), 0.1); if (s.fx) this.burst(f.x, f.y, 3, s.fx); }
     if (all > (s.enough ?? 0.93)) { for (const q of s.cells) if (q.k < 1) this.tween(q, { k: 1 }, 0.25); this.after(0.27, () => s.progress?.(1)); this.done(); }
@@ -116,9 +129,12 @@ export class Care extends Play {
     this.kid.draw(c);
     this.over2?.(c);
     const s = this.st;
+    if (s?.mark && !this.busy) for (const q of s.cells) if (q.k < 0.7) { const p = this.toStage(q); todo(c, p.x, p.y, this.t + q.seed * 0.1); }
     if (this.held && s?.target) { const t = s.target(), k = this.t % 1; c.beginPath(); c.arc(t.x, t.y, 60 + k * 50, 0, TAU); c.strokeStyle = `rgba(255,255,255,${1 - k})`; c.lineWidth = 12; c.stroke(); }
     for (const o of this.items) if (o.state !== 'on' && o.s > 0.01) put(c, o.sprite, o.x, o.y + (o.state === 'idle' ? Math.sin(this.t * 2 + o.seed) * 3 : 0), { scale: o.s * (1 + o.lift * 0.14), rot: o.rot, lift: 6 + o.lift * 22 });
-    if (this.x < W + 240) { const t = this.tool ?? s?.tool; if (t) put(c, t, this.x, this.y, { scale: this.finger ? 1.05 : 1.15, rot: this.finger ? Math.sin(this.acc / 14) * 0.05 : Math.sin(this.t * 3) * 0.08, lift: this.finger ? 10 : 20 }); this.tool = s?.tool; }
+    if (this.x < W + 240) { const t = this.tool ?? s?.tool; if (t) put(c, t, this.x, this.y, { scale: (this.finger ? 1.05 : 1.15) * (s?.toolSize ?? 1), rot: this.finger ? Math.sin(this.acc / 14) * 0.05 : Math.sin(this.t * 3) * 0.08, lift: this.finger ? 10 : 20 }); this.tool = s?.tool; }
+    if (s?.cells) this.meter.draw(c, W / 2, 62, this.k);
+    this.meter.drawTick(c);
   }
   hint() {
     const s = this.st;
@@ -164,7 +180,7 @@ export function shaveRound(lv, sc) {
   return {
     kid, rest: { x: W * 0.86, y: H * 0.5 },
     steps: [
-      { tool: care('foamer'), cells: foam, reach: 27, work: 55, still: 2, snd: 'puff', fx: { kind: 'puff', color: '#fff', speed: 130, g: -60, size: 13 }, end: () => { kid.play('giggle'); sfx.giggle(); return 1; } },
+      { tool: care('foamer'), cells: foam, mark: true, reach: 27, work: 55, still: 2, snd: 'puff', fx: { kind: 'puff', color: '#fff', speed: 130, g: -60, size: 13 }, end: () => { kid.play('giggle'); sfx.giggle(); return 1; } },
       { tool: care('razor'), cells: shave, reach: 24, work: 45, still: 2, snd: 'scrape', beat: 80, begin: () => { stage2 = 1; kid.hide.add('stubble'); }, fx: { kind: 'puff', color: '#fff', speed: 260, g: 700, size: 12 } },
       { tool: care('towel', 'pink'), cells: drops, reach: 42, work: 260, snd: 'brush', end: () => { stage2 = 2; return 0.3; } },
     ],
@@ -192,19 +208,27 @@ export function teethRound(lv, sc) {
     for (const [dy, col, m] of [[2, paste ? shade(paste, -0.12) : '#fff', 1], [0, '#fff', 1], [-1.5, paste ? shade(paste, 0.55) : '#fff', 0.62]]) for (const q of spots) { const k = q.k * (1 - rinse.k); if (k > 0.02) for (let i = 0; i < 3; i++) circ(c, q.x + Math.cos(q.seed + i * 2.1) * 8, q.y + dy + Math.sin(q.seed + i * 2.1) * 6 + Math.sin(sc.t * 3 + i + q.seed) * 0.7, (6 + (i + q.kind) % 3 * 2.2) * k * m, col); }
     if (rinse.k > 0.9) for (let i = 0; i < 3; i++) { const g = (sc.t * 0.9 + i / 3) % 1, q = spots[[1, 4, 8][i]], s = Math.sin(g * Math.PI); c.save(); c.translate(q.x, q.y); c.scale(s, s); c.rotate(g); fill(c, starPath(12, 4, 0.3), '#fff'); c.restore(); }
   };
-  const brushAt = { x: W * 0.8, y: H * 0.62 }, tx = [W * 0.1, W * 0.1 + 135, W * 0.1 + 48];
+  // Once the toothpaste is on, right up to the mouth, and back again for rinsing.
+  const zoom = { k: 0 }, scale0 = kid.scale, size0 = kid.size, off = kid.at('nose').y - kid.y;
+  const look = (k) => { const f = lerp(1, 5.8 / size0, k); kid.size = size0 * f; kid.scale = scale0 * f; kid.y = lerp(440, 390, k) - off * f; };
+  const home = { x: W * 0.8, y: H * 0.62 }, brush = { ...home, hx: home.x, hy: home.y, rot: 0, lift: 0, state: 'idle' }, tx = [W * 0.1, W * 0.1 + 135, W * 0.1 + 48];
   return {
     kid, rest,
     under: () => { if (sc.at === 1 && paste) sc.st.tool = care('toothbrush', brushCol, paste); },
     over2(c) {
-      if (sc.at === 0) put(c, care('toothbrush', brushCol, paste ?? undefined), brushAt.x, brushAt.y, { scale: 1.3, lift: 16, rot: Math.sin(sc.t * 2) * 0.03 });
+      if (sc.at === 0) put(c, care('toothbrush', brushCol, paste ?? undefined), brush.x, brush.y, { scale: 1.3 + 0.35 * zoom.k, lift: 16, rot: brush.rot + Math.sin(sc.t * 2) * 0.03 });
+      if (sc.at === 0 && !paste && !sc.busy) { // "toothpaste goes here": a ring round the bristles, and dots on their way from a tube
+        const b = { x: brush.x - 30, y: brush.y - 25 }, g = sc.t % 1.2 / 1.2; c.beginPath(); c.arc(b.x, b.y, 62 + g * 46, 0, TAU); c.strokeStyle = `rgba(255,255,255,${1 - g})`; c.lineWidth = 12; c.stroke(); c.beginPath(); c.arc(b.x, b.y, 62, 0, TAU); c.strokeStyle = C.yellow; c.lineWidth = 8; c.stroke();
+        const o = sc.items.filter((q) => q.state === 'idle' && q.s > 0.9), from = o.sort((p, q) => p.x - q.x)[((sc.t / 2.4) | 0) % o.length];
+        if (from && !sc.held) for (let i = 0; i < 9; i++) { const u = (i + (sc.t * 1.6) % 1) / 9, x = lerp(from.x + 40, b.x - 70, u), y = lerp(from.y - 40, b.y - 40, u) - Math.sin(u * Math.PI) * 170; circ(c, x, y, 13 * Math.sin(u * Math.PI) + 3, 'rgba(45,20,70,.25)'); circ(c, x, y, 11 * Math.sin(u * Math.PI) + 2, from.col); }
+      }
       if (gargle > 0) { const m = kid.at('mouth'); for (let i = 0; i < 6; i++) { const g = (sc.t * 1.3 + i / 6) % 1; circ(c, m.x + Math.sin(i * 2.4) * 90, m.y + 20 - g * 90, 14 * Math.sin(g * Math.PI), 'rgba(170,225,250,.8)'); } }
     },
-    tick: (dt) => { if (gargle > 0) { gargle -= dt; if (((gargle * 5) | 0) !== (((gargle + dt) * 5) | 0)) sfx.bubble(); if (gargle <= 0) { sfx.splash(); kid.face.mouth = 'teeth'; const m = kid.at('mouth'); sc.burst(m.x, m.y + 20, 26, { kind: 'bubble', color: '#9ADCF7', speed: 620, angle: TAU / 4, spread: 1.1, lift: 200, size: 15 }); rinse.k = 1; } } },
+    tick: (dt) => { if (zoom.k !== zoom.was) look(zoom.was = zoom.k); if (gargle > 0) { gargle -= dt; if (((gargle * 5) | 0) !== (((gargle + dt) * 5) | 0)) sfx.bubble(); if (gargle <= 0) { sfx.splash(); kid.face.mouth = 'teeth'; const m = kid.at('mouth'); sc.burst(m.x, m.y + 20, 26, { kind: 'bubble', color: '#9ADCF7', speed: 620, angle: TAU / 4, spread: 1.1, lift: 200, size: 15 }); rinse.k = 1; } } },
     steps: [
-      { items: shuffle(Object.keys(PASTE)).map((k, i) => ({ sprite: care('tube', k), col: PASTE[k], x: clamp(tx[i], 90, W), y: [300, 430, 610][i], scale: 1.05 })), stay: 0.6,
-        target: () => ({ x: brushAt.x - 30, y: brushAt.y - 20, r: 190, dx: 10, dy: -125, rot: 0.15 }), end() { sc.after(0.3, () => { paste = this.chosen.col; sfx.squirt(); }); return 1.1; } },
-      { tool: care('toothbrush', brushCol, PASTE.pink), cells: spots, reach: 24, work: 330, still: 0.3, snd: 'scrub', beat: 70, enough: 0.97, fx: { kind: 'bubble', color: '#fff', speed: 220, g: -120, size: 13 }, end: () => 0.5 },
+      { items: shuffle(Object.keys(PASTE)).map((k, i) => ({ sprite: care('tube', k), col: PASTE[k], x: clamp(tx[i], 90, W), y: [300, 430, 610][i], scale: 1.05 })), stay: 0.6, eager: true, carry: brush,
+        target: () => ({ x: home.x - 30, y: home.y - 20, r: 190, dx: 10, dy: -125, rot: 0.15 }), end() { sc.after(0.3, () => { paste = this.chosen.col; sfx.squirt(); }); sc.after(1, () => { sfx.whoosh(); sc.tween(zoom, { k: 1 }, 0.8, ease.io); }); return 1.9; } },
+      { tool: care('toothbrush', brushCol, PASTE.pink), toolSize: 1.5, cells: spots, reach: 15, work: 420, still: 0.3, snd: 'scrub', beat: 70, enough: 0.97, fx: { kind: 'bubble', color: '#fff', speed: 220, g: -120, size: 18 }, end: () => { sc.after(TICK, () => sc.tween(zoom, { k: 0 }, 0.7, ease.io)); return TICK + 0.7; } },
       { items: [{ sprite: care('cup', brushCol === 'yellow' ? 'blue' : 'orange'), x: W * 0.84, y: H * 0.55, scale: 1.35 }], stay: 0.7, target: () => { const m = kid.at('mouth'); return { x: m.x, y: m.y, r: 200, dx: 50, dy: 40, rot: -0.5 }; },
         end() { sc.after(0.75, () => { kid.face.mouth = 'ooh'; sc.tween(rinse, { k: 1 }, 0.4); gargle = 1.3; }); return 2.5; } },
     ],
@@ -218,14 +242,18 @@ function hairScene(lv, sc, who) {
   const px = Math.max(330, W * 0.29), bx = Math.min(W - 300, W * 0.75), by = 560, kid = near(sc.app, who, HEAD, px, 470, { hairStyle: 'loose' });
   kid.hairStyle = 'loose'; kid.tidy = { l: 0, r: 0 }; kid.wet = { l: 0, r: 0 }; kid.update(0);
   const open = { k: 0, hop: 0 }, hair = () => cells(-215, 215, -650, -300, 34, (x, y) => kid.onHair(x, y));
-  kid.hooks.top = (c) => sc.drawOn(c);
+  kid.hooks.top = (c) => {
+    // Drops where it's wet, until the brush has been there.
+    if (steps.includes(spray)) wetCells.forEach((q, i) => { const k = q.k * (1 - brushCells[i].k); if (k > 0.3) { c.save(); c.translate(q.x, q.y); c.scale(0.13 * k, 0.13 * k); fill(c, 'M0,-74C40,-24 56,0 56,24C56,54 30,72 0,72C-30,72 -56,54 -56,24C-56,0 -40,-24 0,-74Z', '#9ADCF7'); c.restore(); } });
+    sc.drawOn(c);
+  };
   sc.g.guest = who; sc.g.wear = (k) => { k.hairStyle = kid.hairStyle; k.palette.tie = kid.palette.tie; k.hooks.top = kid.hooks.top; }; // the clips stay in for the party
   const side = (list, set) => () => { const l = list.filter((q) => q.x < 0), r = list.filter((q) => q.x >= 0); set(mean(l), mean(r)); };
   const slots = (list, cols, y) => list.map((o, i) => ({ ...o, x: bx + (i % cols - (cols - 1) / 2) * (460 / cols), y: y[(i / cols) | 0] }));
   const unbox = { tap: { x: bx, y: 640, r: 270 }, end: () => { sfx.pop(); sfx.note(6); sc.tween(open, { hop: 1 }, 0.45, ease.lin); open.k = 1; sc.burst(bx, 500, 18, { kind: 'star', color: [C.pink, C.yellow, '#fff'], speed: 520, lift: 200, size: 17 }); return 0.7; } };
-  const wetCells = hair(), brushCells = hair();
-  const spray = { tool: care('spray'), cells: wetCells, reach: 52, work: 260, still: 1.4, snd: 'spritz', beat: 120, enough: 0.9, progress: side(wetCells, (l, r) => { kid.wet = { l, r }; }) };
-  const brush = { tool: care('hairbrush', '#F2A0B4'), cells: brushCells, reach: 46, work: 330, still: 0.1, snd: 'brush', enough: 0.92, progress: side(brushCells, (l, r) => { kid.tidy = { l, r }; const w = (k) => (steps.includes(spray) ? 1 - k * 0.85 : 0); kid.wet = { l: w(l), r: w(r) }; }), end: () => { kid.play('nod'); return 0.9; } };
+  const wetCells = hair(), brushCells = wetCells.map((q) => ({ ...q }));
+  const spray = { tool: care('spray'), cells: wetCells, mark: true, reach: 52, work: 260, still: 1.4, snd: 'spritz', beat: 120, enough: 0.9, progress: side(wetCells, (l, r) => { kid.wet = { l, r }; }) };
+  const brush = { tool: care('hairbrush', '#F2A0B4'), cells: brushCells, mark: true, reach: 46, work: 330, still: 0.1, snd: 'brush', enough: 0.92, progress: side(brushCells, (l, r) => { kid.tidy = { l, r }; const w = (k) => (steps.includes(spray) ? 1 - k * 0.85 : 0); kid.wet = { l: w(l), r: w(r) }; }), end: () => { kid.play('nod'); return 0.9; } };
   // A clip dropped on or near the hair stays exactly there, or slides to the nearest hair.
   const onto = (u) => {
     if (Math.abs(u.x) > 260 || u.y < -720 || u.y > -270) return null;
