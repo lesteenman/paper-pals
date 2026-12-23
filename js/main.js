@@ -7,6 +7,7 @@ import { FAMILY, PETS, Character, Pet } from './character.js';
 import { care } from './bathroom.js';
 import { WORLDS } from './worlds.js';
 import { Choose } from './paint.js';
+import { spaceSign } from './space.js';
 import { Slider } from './slide.js';
 import { update } from './update.js';
 
@@ -35,6 +36,7 @@ export const app = {
     if (host) { who = w.host; o.outfit = w.outfit; }
     const def = FAMILY.find((d) => d.id === who) ?? FAMILY[(this.turn + Number(next)) % FAMILY.length];
     const k = new Character(def, { ...o, scale: scale * (FIT[def.id] ?? 1) });
+    if (host) w.wear?.(k);
     if (head) { const still = k.still; k.still = true; k.scale = 1; k.update(0); k.scale = head / headScale(k); k.still = still; k.update(0); }
     return k;
   },
@@ -70,6 +72,7 @@ const SIGNS = {
   routine(c, w) { put(c, care('toothbrush', 'purple', '#FF9CC2'), w * 0.2, -120, { scale: 0.66 }); put(c, care('towel', 'pink'), w * 0.29, 112, { scale: 0.8, rot: 0.1 }); },
   pets() {}, // the dog and the cat fill the card themselves
   trains(c, w, t) { put(c, thing('engine', 'red'), w * 0.25, 120 + Math.abs(Math.sin(t * 5)) * -4, { scale: 1.25 }); },
+  space: spaceSign,
   craft(c, w, t) {
     put(c, shapeSticker('house', t % 3.1 < 0.13), w * 0.27, 96, { scale: 0.36, rot: Math.sin(t * 2) * 0.04 });
     put(c, thing('scissors', 'red', 0.4), w * 0.28, -96, { scale: 1, rot: -0.6 });

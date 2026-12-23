@@ -38,6 +38,8 @@ export class Play extends Scene {
     });
   }
   slide = 0;
+  /** Seconds of doing nothing before the ghost hand comes. */
+  hintAfter = 5;
   holdHome = 0;
 
   _down(p) {
@@ -75,10 +77,10 @@ export class Play extends Scene {
     }
   }
   drawHint(c) {
-    if (this.over || this.idle < 5) return;
+    if (this.over || this.idle < this.hintAfter) return;
     const h = this.hint();
     if (!h?.length) return;
-    const t = ((this.idle - 5) % 2.6) / 2.6, tr = h.length > 1 ? new Track(h) : null, k = ease.io(clamp((t - 0.15) / 0.6, 0, 1));
+    const t = ((this.idle - this.hintAfter) % 2.6) / 2.6, tr = h.length > 1 ? new Track(h) : null, k = ease.io(clamp((t - 0.15) / 0.6, 0, 1));
     const p = tr ? tr.at(tr.total * k) : h[0], a = clamp(t / 0.12, 0, 1) * clamp((1 - t) / 0.15, 0, 1);
     const press = tr ? (t > 0.1 && t < 0.8 ? 0.9 : 1) : 1 - 0.15 * Math.abs(Math.sin(t * TAU));
     c.globalAlpha = a * 0.35; circ(c, p.x, p.y, 44, '#fff'); c.globalAlpha = 1;

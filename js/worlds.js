@@ -14,6 +14,7 @@ import { Care, shaveRound, teethRound, mumHairRound, kidsHairRound, ICONS } from
 import { bathroom } from './bathroom.js';
 import { PETS_WORLD } from './pets.js';
 import { trainsWorld } from './trains.js';
+import { SPACE } from './space.js';
 
 // ---- layout helpers
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
@@ -340,6 +341,7 @@ export const WORLDS = [
   },
   PETS_WORLD,
   trainsWorld(drive),
+  SPACE,
 ];
 for (const w of WORLDS) {
   for (const g of w.games) {
