@@ -66,7 +66,7 @@ function rocketArt(c, cols = {}) {
   line(c, 'M-78,-96C-86,-40 -86,20 -80,74', 'rgba(255,255,255,.4)', 11);
 }
 /** A rocket with someone at the window. */
-class Ship {
+export class Ship {
   constructor(app, x, y, scale, cols, who = {}) {
     Object.assign(this, { x, y, scale, cols, up: 0, burn: 0 });
     const k = this.kid = app.kid({ x: 0, y: 0, head: 0.4, still: true, ...who }); k.y = -36 - k.at('nose').y;

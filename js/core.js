@@ -309,10 +309,10 @@ export class Track {
     for (let i = this.index(from) + 1; i < this.pts.length && this.len[i] < to; i++) c.lineTo(this.pts[i].x, this.pts[i].y);
     c.lineTo(b.x, b.y);
   }
-  /** Closest point to x,y between two distances along the path. */
-  nearest(x, y, from, to) {
-    let best = { d: 1e9, s: from };
-    for (let s = from; s <= to; s += 8) { const p = this.at(s), d = dist(x, y, p.x, p.y); if (d < best.d) best = { d, s }; }
+  /** Closest point to x,y between two distances along the path. `bias` prefers what comes first, where a path doubles back over itself. */
+  nearest(x, y, from, to, bias = 0) {
+    let best = { d: 1e9, s: from, k: 1e9 };
+    for (let s = from; s <= to; s += 8) { const p = this.at(s), d = dist(x, y, p.x, p.y), k = d + (s - from) * bias; if (k < best.k) best = { d, s, k }; }
     return best;
   }
 }

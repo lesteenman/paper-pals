@@ -200,11 +200,12 @@ export class Match extends Play {
 // ------------------------------------------------------------------ Follow
 /**
  * round() → { strokes: [{ track, ... }], tool(c, p, stroke, scene), under?, path?(c, stroke, i, scene), over?, finish?(scene), step, snd }
+ * reach: how far the finger may stray; ahead: how far along it may skip; bias: see Track.nearest.
  * The tool never leaves the path. It waits when the finger strays, and is easy to grab again.
  */
 export class Follow extends Play {
   setup(r) {
-    Object.assign(this, { kid: null, kids: null, under: null, path: null, over2: null, finish: null, each: null, snd: 'note', reach: 170, keepTool: false }, r);
+    Object.assign(this, { kid: null, kids: null, under: null, path: null, over2: null, finish: null, each: null, snd: 'note', reach: 170, ahead: 230, bias: 0, keepTool: false }, r);
     this.cur = 0; this.finger = null; this.speed = 0; this.appear = 0; this.wig = 0;
     for (const s of this.strokes) { s.s = 0; s.done = false; s.at = 0; }
     this.tween(this, { appear: 1 }, 0.5, ease.back);
@@ -224,7 +225,7 @@ export class Follow extends Play {
     let v = 0;
     const f = this.finger, st = this.st;
     if (f && this.cur < this.strokes.length) {
-      const n = st.track.nearest(f.x, f.y, st.s, Math.min(st.track.total, st.s + 230));
+      const n = st.track.nearest(f.x, f.y, st.s, Math.min(st.track.total, st.s + this.ahead), this.bias);
       let goal = n.d < this.reach ? n.s : st.s;
       if (st.track.total - goal < 26) goal = st.track.total;
       const before = st.s;
