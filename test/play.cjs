@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');
 const [,,out,w,h,monkey,only]=process.argv;require('fs').mkdirSync(out,{recursive:true});
 (async()=>{const b=await chromium.launch();const load=async(p)=>{await p.goto('http://localhost:8123/index.html');await p.waitForFunction('globalThis.kids')};
-let p0=await b.newPage();await load(p0);const q=await p0.evaluate(()=>kids.WORLDS.flatMap(w=>w.games.map(g=>g.id)));await p0.close();if(only)q.splice(0,q.length,...only.split(','));const n=q.length;let ok=0;
+let p0=await b.newPage();await load(p0);const q=await p0.evaluate(()=>kids.WORLDS.flatMap(w=>w.games.filter(g=>!g.endless).map(g=>g.id)));await p0.close();if(only)q.splice(0,q.length,...only.split(','));const n=q.length;let ok=0;
 await Promise.all([0,1,2,3].map(async()=>{const p=await b.newPage({viewport:{width:+w,height:+h}});let id;p.on('pageerror',e=>console.log('ERR',id,e.stack.slice(0,500)));
 while(q.length){id=q.shift();await load(p);const r=await p.evaluate(async({id,monkey})=>{monkey=monkey==='monkey';
  const {app,stage,WORLDS}=kids,cv=document.getElementById('stage');stage.paused=true;const H=1000,R=innerWidth/innerHeight,E=80,F=Math.round(H*Math.min(2.1,Math.max(1.33,R))),W=F-2*E;

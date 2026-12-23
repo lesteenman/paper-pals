@@ -6,6 +6,7 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 - `js/worlds.js`: the worlds and their games. A new reskin is one entry in a `games` list.
 - `js/paint.js`: face paint and make-up: the DESIGNS, the MAKEUP, the free painting game, and tapping who gets painted. `js/close.js`: drawing on a face close up.
 - `js/space.js`: the space world, the harder games: numbers in order (Countdown, Stars), the missing number (Gap), mixing paint (Mix, Paintwork). `mix()` says what colour two or three paints make; `SKY` holds the star pictures.
+- `js/family.js`: everyone at home: free play with picture buttons for clothes and actions. It never ends (`endless`), and its card opens it directly.
 - `js/bite.js`: the biting mouse: press teeth until it snaps shut.
 - `js/pets.js`: the pets' own world: scooping poop, catching flying pets, and helping a scared pet jump onto a train.
 - `js/trains.js`: the train world, for the youngest: tapping trains on many tracks, bears on board, and the big train itself.
@@ -20,5 +21,6 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 
 Tests: serve the folder on port 8123, then `node test/play.cjs OUTDIR 1280 800` plays every game to the end;
 add `monkey` for random multi-finger mashing first. `test/back.cjs` checks the back gesture. `test/screens.cjs` takes screenshots.
+- `test/family.cjs` presses every button and everyone in the family game, then mashes at random.
 - `test/sloppy.cjs` drags beside the line and past the goal, like small fingers do. `test/rescue.cjs` breaks a game on purpose and checks that the app recovers.
 - `test/menus.cjs` slides the menus and changes the screen size. `test/update.cjs` puts new versions online and checks when the app uses them.

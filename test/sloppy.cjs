@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   await p.goto('http://localhost:8123/index.html'); await p.waitForFunction('globalThis.kids');
   const res = await p.evaluate(async ([runs, only]) => {
     const { app, stage, WORLDS } = kids, out = {};
-    const games = WORLDS.flatMap((w) => w.games).filter((g) => !only || only.split(',').includes(g.id));
+    const games = WORLDS.flatMap((w) => w.games).filter((g) => !g.endless && (!only || only.split(',').includes(g.id)));
     for (const g of games) for (let n = 0; n < runs; n++) {
       stage.paused = true; app.play(g, 0, 0, g.choose && 'dad'); for (let i = 0; i < 60; i++) stage.frame(1 / 60);
       let sc = stage.scene, t = 0, won = false, err = null;

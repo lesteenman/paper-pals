@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
   await p.goto('http://localhost:8123/index.html'); await p.waitForFunction('globalThis.kids');
   const run = (how) => p.evaluate(async (how) => {
     const { app, stage, WORLDS } = kids, wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    const g = WORLDS[1].games[4]; app.play(g); await wait(2500);
+    const g = WORLDS.flatMap((w) => w.games).find((q) => q.id === 'castle'); app.play(g); await wait(2500);
     const sc = stage.scene, P = Object.getPrototypeOf(sc), old = P.update; let n = 0;
     if (how === 'once') sc.update = () => { if (!n++) throw new Error('test'); };
     if (how === 'scene') sc.update = () => { throw new Error('test'); };
