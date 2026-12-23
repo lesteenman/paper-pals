@@ -10,4 +10,4 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 - `js/main.js`: home screen, menus, party. `js/core.js`: stage, touch, animation. `js/audio.js`: sounds.
 
 Tests: serve the folder on port 8123, then `node test/play.cjs OUTDIR 1280 800` plays every game to the end;
-add `monkey` for random multi-finger mashing first. `test/screens.cjs` takes screenshots.
+add `monkey` for random multi-finger mashing first. `test/back.cjs` checks the back gesture. `test/screens.cjs` takes screenshots.

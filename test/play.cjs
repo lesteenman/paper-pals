@@ -6,8 +6,8 @@ const [,,out,w,h,monkey,only]=process.argv;require('fs').mkdirSync(out,{recursiv
 let p0=await b.newPage();await load(p0);const q=await p0.evaluate(()=>kids.WORLDS.flatMap(w=>w.games.map(g=>g.id)));await p0.close();if(only)q.splice(0,q.length,...only.split(','));const n=q.length;let ok=0;
 await Promise.all([0,1,2,3].map(async()=>{const p=await b.newPage({viewport:{width:+w,height:+h}});let id;p.on('pageerror',e=>console.log('ERR',id,e.stack.slice(0,500)));
 while(q.length){id=q.shift();await load(p);const r=await p.evaluate(async({id,monkey})=>{monkey=monkey==='monkey';
- const {app,stage,WORLDS}=kids,cv=document.getElementById('stage');stage.paused=true;const H=1000,R=innerWidth/innerHeight,W=Math.round(H*Math.min(2.1,Math.max(1.33,R)));
- const s=Math.min(innerWidth/W,innerHeight/H),ox=(innerWidth-W*s)/2,oy=(innerHeight-H*s)/2;
+ const {app,stage,WORLDS}=kids,cv=document.getElementById('stage');stage.paused=true;const H=1000,R=innerWidth/innerHeight,E=80,F=Math.round(H*Math.min(2.1,Math.max(1.33,R))),W=F-2*E;
+ const s=Math.min(innerWidth/F,innerHeight/H),ox=(innerWidth-F*s)/2+E*s,oy=(innerHeight-H*s)/2;
  const ev=(t,x,y,i=1)=>cv.dispatchEvent(new PointerEvent('pointer'+t,{pointerId:i,pointerType:'pen',clientX:ox+x*s,clientY:oy+y*s,bubbles:true}));
  const g=WORLDS.flatMap(w=>w.games).find(g=>g.id===id);app.play(g);let t=0;const step=()=>{stage.frame(1/60);t++};
  for(let i=0;i<60;i++)step();

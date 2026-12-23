@@ -1,6 +1,6 @@
 // The look: cut paper. Flat shapes with a soft drop shadow. Anything a child can pick up
 // is a sticker with a white edge, so "white edge" always means "you can move this".
-import { stage, W, H, TAU, rand } from './core.js';
+import { stage, W, H, EDGE, TAU, rand } from './core.js';
 
 export const C = {
   red: '#E8483F', orange: '#F58A2C', yellow: '#FFC93C', green: '#4FB45A', blue: '#3B7DD8',
@@ -93,21 +93,21 @@ export function silhouette(c, s, x, y, { scale = 1, alpha = 0.35, rot = 0 } = {}
   c.drawImage(s.shadow, -s.full / 2, -s.full / 2, s.full, s.full); c.restore();
 }
 
-/** A backdrop that is painted once, with paper grain on top. */
+/** A backdrop that is painted once, with paper grain on top. `paint(c, width)` fills the whole screen from x = 0. */
 export class Backdrop {
   constructor(paint) { this.paint = paint; this.gen = -1; }
   draw(c) {
     if (this.gen !== stage.cacheId) {
       this.gen = stage.cacheId;
       const k = stage.px, v = this.cv = document.createElement('canvas');
-      v.width = Math.ceil(W * k); v.height = Math.ceil(H * k);
+      v.width = Math.ceil((W + EDGE * 2) * k); v.height = Math.ceil(H * k);
       const b = v.getContext('2d', { alpha: false });
       b.setTransform(k, 0, 0, k, 0, 0);
-      this.paint(b);
+      this.paint(b, W + EDGE * 2);
       b.setTransform(1, 0, 0, 1, 0, 0);
       b.globalAlpha = 0.045; b.fillStyle = b.createPattern(grain(), 'repeat'); b.fillRect(0, 0, v.width, v.height);
     }
-    c.drawImage(this.cv, 0, 0, W, H);
+    c.drawImage(this.cv, -EDGE, 0, W + EDGE * 2, H);
   }
 }
 let grainCv;

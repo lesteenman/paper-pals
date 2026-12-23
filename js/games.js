@@ -6,7 +6,7 @@
 //   Pop: tap things
 // Rules for all: nothing can be lost, a wrong try floats back, and after a few idle seconds
 // a ghost hand shows what to do. hint() returns that gesture, and the tests play it too.
-import { Scene, stage, W, H, TAU, clamp, lerp, rand, pick, dist, ease, Track } from './core.js';
+import { Scene, stage, W, H, EDGE, TAU, clamp, lerp, rand, pick, dist, ease, Track } from './core.js';
 import { sfx, sayNumber } from './audio.js';
 import { C, circ, line, fill, starPath, box, put, sprite, silhouette, Backdrop } from './art.js';
 import { thing } from './props.js';
@@ -16,10 +16,10 @@ export class Play extends Scene {
   constructor(g, app) {
     super();
     this.g = g; this.app = app; this.round = 0; this.rounds = g.rounds ?? 3; this.over = false;
-    this.back = new Backdrop((c) => g.world.room(c, W, H, g));
+    this.back = new Backdrop((c, w) => g.world.room(c, w));
     this.begin();
   }
-  begin() { this.busy = false; this.idle = 1.5; this.setup(this.g.round(this.round, this)); }
+  begin() { this.app.turn++; this.idle = 1.5; this.setup(this.g.round(this.round, this)); }
   /** The round is solved: celebrate, then the next one. */
   win(pause = 1.7) {
     if (this.over) return;
@@ -58,7 +58,7 @@ export class Play extends Scene {
   }
   _draw(c) {
     this.back.draw(c);
-    c.save(); c.translate(this.slide * W, 0);
+    c.save(); c.translate(this.slide * (W + EDGE * 2), 0);
     this.draw(c);
     c.restore();
     this.drawParts(c);
