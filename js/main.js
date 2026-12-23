@@ -4,6 +4,7 @@ import { sfx, audio } from './audio.js';
 import { C, KEYS, Backdrop, paper, circ, box, fill, line, put, sprite, starPath } from './art.js';
 import { thing, shapeSticker } from './props.js';
 import { FAMILY, PETS, Character, Pet } from './character.js';
+import { care } from './bathroom.js';
 import { WORLDS } from './worlds.js';
 import { Choose } from './paint.js';
 
@@ -62,6 +63,7 @@ const SIGNS = {
   magic(c, w) { put(c, thing('cauldron', 'purple'), w * 0.23, 84, { scale: 1 }); put(c, thing('wand'), w * 0.23, -110, { scale: 0.95 }); },
   hair(c, w) { put(c, thing('scissors', 'blue', 0.4), w * 0.29, -84, { scale: 0.95, rot: -0.7 }); put(c, thing('comb', 'yellow'), w * 0.26, 90, { scale: 0.95, rot: 0.15 }); },
   face(c, w) { put(c, thing('brush', 'red'), w * 0.27, -84, { scale: 1.2 }); put(c, thing('pot', 'blue'), w * 0.26, 94, { scale: 0.9 }); },
+  routine(c, w) { put(c, care('toothbrush', 'purple', '#FF9CC2'), w * 0.2, -120, { scale: 0.66 }); put(c, care('towel', 'pink'), w * 0.29, 112, { scale: 0.8, rot: 0.1 }); },
   craft(c, w, t) {
     put(c, shapeSticker('house', t % 3.1 < 0.13), -w * 0.3, -110, { scale: 0.3, rot: -0.1 + Math.sin(t * 2) * 0.04 });
     put(c, shapeSticker('star', t % 2.6 < 0.13), 0, -76, { scale: 0.29, rot: Math.sin(t * 2 + 1) * 0.06 });
@@ -69,7 +71,7 @@ const SIGNS = {
   },
 };
 
-/** Five big cards, each a little scene from its world. */
+/** Six big cards, each a little scene from its world. */
 class Home extends Scene {
   constructor() {
     super();
@@ -80,8 +82,9 @@ class Home extends Scene {
       for (let i = 0; i < 26; i++) { const x = ((i * 0.618) % 1) * w, y = 790 + ((i * 53) % 190); circ(c, x, y, 9, [C.white, C.yellow, C.pink][i % 3]); circ(c, x, y, 4, C.orange); }
     });
     const gap = 36, cw = (W - gap * 2) / 3, ch = 432;
+    this.sound = cw * 2 + gap * 1.5; // for grown-ups: small, where the cards meet
     this.cards = WORLDS.map((w, i) => {
-      const top = i < 3, x = top ? cw / 2 + i * (cw + gap) : W / 2 + (i - 3.5) * (cw + gap), y = top ? 40 + ch / 2 : 1000 - 40 - ch / 2;
+      const top = i < 3, x = cw / 2 + (i % 3) * (cw + gap), y = top ? 40 + ch / 2 : 1000 - 40 - ch / 2;
       let kid;
       if (w.pets) kid = app.pet({ who: 'dog', x: -cw * 0.2, y: ch / 2 - 30, scale: 0.86 });
       else { kid = app.kid({ who: w.host, x: -cw * 0.17, y: 0, head: 0.68, outfit: w.outfit }); kid.y = -18 - kid.at('nose').y; }
@@ -93,7 +96,7 @@ class Home extends Scene {
     this.nextWave = 1.5;
   }
   down(p) {
-    if (Math.hypot(p.x - (W - 62), p.y - 900) < 75) { audio.toggle(); sfx.tap(); return; }
+    if (Math.hypot(p.x - this.sound, p.y - 500) < 46) { audio.toggle(); sfx.tap(); return; }
     const q = this.cards.find((o) => Math.abs(p.x - o.x) < o.cw / 2 && Math.abs(p.y - o.y) < o.ch / 2);
     if (q) { sfx.yes(); q.kid.play('cheer'); q.cat?.play('cheer'); this.tween(q, { hop: 1 }, 0.4, ease.lin, () => { q.hop = 0; }); this.after(0.3, () => app.menu(q.w, q.x, q.y)); return; }
     this.burst(p.x, p.y, 5, { kind: 'star', color: '#fff', speed: 250, size: 14 }); sfx.note((p.x / 120) | 0, 0.15);
@@ -117,7 +120,7 @@ class Home extends Scene {
       c.beginPath(); c.roundRect(-cw / 2 + 5, -ch / 2 + 5, cw - 10, ch - 10, 42); c.strokeStyle = '#FFFDF6'; c.lineWidth = 14; c.stroke();
       c.restore();
     }
-    c.save(); c.translate(W - 62, 900); circ(c, 0, 0, 46, 'rgba(255,255,255,.8)'); fill(c, 'M-22,-9h13l16,-14v46l-16,-14h-13Z', C.ink); line(c, audio.muted ? 'M14,-9L28,9M28,-9L14,9' : 'M15,-10Q22,0 15,10M22,-17Q34,0 22,17', C.ink, 5); c.restore();
+    c.save(); c.translate(this.sound, 500); c.scale(0.78, 0.78); circ(c, 0, 0, 46, '#FFFDF6'); fill(c, 'M-22,-9h13l16,-14v46l-16,-14h-13Z', C.ink); line(c, audio.muted ? 'M14,-9L28,9M28,-9L14,9' : 'M15,-10Q22,0 15,10M22,-17Q34,0 22,17', C.ink, 5); c.restore();
   }
 }
 
@@ -167,6 +170,7 @@ class Party extends Scene {
     this.pets = [app.pet({ who: 'dog', x: W / 2 - 330, y: 950, scale: 0.95, sit: false }), app.pet({ who: 'cat', x: W / 2 + 330, y: 950, scale: 0.95, sit: false, flip: true })];
     for (const q of this.pets) q.play('dance');
     if (g.look) this.kid.hooks = g.look; // still wearing the face paint
+    g.wear?.(this.kid); // or the new hairdo
     this.things = []; this.pops = 0; this.wait = 0; this.left = 9;
     this.after(0.4, () => { sfx.fanfare(); this.burst(W / 2, 300, 70, { speed: 1000, lift: 300, life: 2 }); });
   }
