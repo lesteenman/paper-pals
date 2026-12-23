@@ -4,6 +4,9 @@ import { sfx, unlockAudio } from './audio.js';
 
 export const H = 1000;
 export let W = 1600;
+/** Space at the left and right where only scenery goes: Android reads a swipe from there as "back".
+ *  Everything a child can touch lies between 0 and W; backdrops run from -EDGE to W + EDGE. */
+export const EDGE = 80;
 export const TAU = Math.PI * 2;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -51,9 +54,10 @@ export const stage = {
     canvas.width = Math.max(1, Math.round(cw * dpr));
     canvas.height = Math.max(1, Math.round(ch * dpr));
     const oldW = W;
-    W = Math.round(H * clamp(cw / ch, 1.33, 2.1));
-    scale = Math.min(canvas.width / W, canvas.height / H);
-    offX = (canvas.width - W * scale) / 2;
+    const full = Math.round(H * clamp(cw / ch, 1.33, 2.1));
+    W = full - EDGE * 2;
+    scale = Math.min(canvas.width / full, canvas.height / H);
+    offX = (canvas.width - full * scale) / 2 + EDGE * scale;
     offY = (canvas.height - H * scale) / 2;
     this.cacheId++;
     if (this.scene && oldW !== W) this.scene = this.make();
@@ -83,18 +87,18 @@ export const stage = {
     }
     this.scene._update(dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (offX > 1 || offY > 1) {
+    if (offX - EDGE * scale > 1 || offY > 1) {
       ctx.fillStyle = this.letterbox;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     ctx.setTransform(scale, 0, 0, scale, offX, offY);
     ctx.save();
-    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.beginPath(); ctx.rect(-EDGE, 0, W + EDGE * 2, H); ctx.clip();
     this.scene._draw(ctx);
     if (this.wipe) {
       const k = Math.abs(this.wipe.t * 2 - 1), r = ease.io(k) * Math.hypot(W, H) * 0.75;
       ctx.beginPath();
-      ctx.rect(0, 0, W, H);
+      ctx.rect(-EDGE, 0, W + EDGE * 2, H);
       ctx.moveTo(this.wipe.x + r, this.wipe.y);
       ctx.arc(this.wipe.x, this.wipe.y, r, 0, TAU, true);
       ctx.fillStyle = this.letterbox;
@@ -136,6 +140,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button) return;
   try { canvas.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
   const p = { id: e.pointerId, ...toStage(e), scene: stage.scene };
+  if (p.x < -EDGE / 2 || p.x > W + EDGE / 2) return; // a hand holding the tablet, or a swipe from the edge
   pointers.set(e.pointerId, p);
   stage.onTouch?.(e);
   if (!stage.scene.locked) stage.scene._down(p);

@@ -9,7 +9,8 @@ import { sfx } from './audio.js';
 // ---- layout helpers
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
 const colors = (n) => shuffle(KEYS).slice(0, n);
-const stand = (app, o = {}) => app.kid({ x: 175, y: 965, scale: 0.72, ...o });
+/** The world's own kid, watching from the corner. */
+const stand = (app, o = {}) => app.kid({ x: 140, y: 965, scale: 0.7, host: true, ...o });
 /** Draw in stage coordinates, but glued to the kid's head. Call while the kid is at rest. */
 const glue = (kid, fn) => {
   const n = kid.at('nose'), [ax, ay] = kid.def.anchors.nose.at, s = kid.scale;
@@ -51,7 +52,7 @@ const sizes = [['s', 0.62], ['m', 0.95], ['l', 1.32]];
 const shapeGame = (names, magic) => (lv, sc) => {
   const name = pick(names[lv]), x = W / 2 + 60, y = 535, s = 1.36, col = SHAPE_COLOR[name], track = Track.svg(SHAPES[name], x, y, s), print = new Path2D(SHAPES[name]);
   return {
-    fell: 0, live: 0, kid: stand(sc.app, { x: 150, scale: 0.6 }), strokes: [{ track }], step: magic ? 60 : 85, snd: magic ? 'note' : 'snip', pause: 2.6,
+    fell: 0, live: 0, kid: stand(sc.app, { x: 95, scale: 0.56 }), strokes: [{ track }], step: magic ? 60 : 85, snd: magic ? 'note' : 'snip', pause: 2.6,
     tilt: rand(-0.05, 0.05),
     under(c) {
       if (magic) return;
@@ -217,7 +218,7 @@ const windowAt = (c, x, y, w, h, frame, sky) => { box(c, x - 12, y - 4, w + 24, 
 
 export const WORLDS = [
   {
-    id: 'doctor', color: '#8FD0C4', dark: '#2E7F78',
+    id: 'doctor', host: 1, outfit: 'doctor', color: '#8FD0C4', dark: '#2E7F78',
     room(c, W) {
       c.fillStyle = '#A9DDD0'; c.fillRect(0, 0, W, 1000);
       c.fillStyle = '#9BD3C5'; for (let x = 0; x < W; x += 130) c.fillRect(x, 0, 65, 700);
@@ -271,7 +272,7 @@ export const WORLDS = [
     ],
   },
   {
-    id: 'magic', color: '#6A4BA0', dark: '#3B2466',
+    id: 'magic', host: 2, color: '#6A4BA0', dark: '#3B2466',
     room(c, W) {
       const g = c.createLinearGradient(0, 0, 0, 1000); g.addColorStop(0, '#3A2468'); g.addColorStop(1, '#7A4FA8'); c.fillStyle = g; c.fillRect(0, 0, W, 1000);
       circ(c, W * 0.8, 190, 150, 'rgba(255,240,190,.12)'); circ(c, W * 0.8, 190, 108, '#FFE9A8'); circ(c, W * 0.8 - 30, 160, 18, '#F2D585'); circ(c, W * 0.8 + 36, 220, 26, '#F2D585'); circ(c, W * 0.8 + 20, 140, 10, '#F2D585');
@@ -290,7 +291,7 @@ export const WORLDS = [
     ],
   },
   {
-    id: 'hair', color: '#F79A7B', dark: '#B9482F',
+    id: 'hair', host: 3, outfit: 'hair', color: '#F79A7B', dark: '#B9482F',
     room(c, W) {
       c.fillStyle = '#F9B08F'; c.fillRect(0, 0, W, 1000);
       for (let y = 0, r = 0; y < 760; y += 74, r++) for (let x = (r % 2) * 74; x < W + 80; x += 148) circ(c, x, y, 15, '#F6A17D');
@@ -317,13 +318,13 @@ export const WORLDS = [
     ],
   },
   {
-    id: 'face', color: '#3F6FD1', dark: '#24407F',
+    id: 'face', host: 0, color: '#3F6FD1', dark: '#24407F',
     room(c, W) {
       c.fillStyle = '#3F6FD1'; c.fillRect(0, 0, W, 1000);
       const n = 12; for (let i = 0; i < n; i++) { if (i % 2) continue; const a = (i / n) * W * 1.5 - W * 0.25, b = ((i + 1) / n) * W * 1.5 - W * 0.25; fill(c, `M${W / 2},-160L${b},820L${a},820Z`, '#5A87E0'); }
       let d = 'M0,0'; const k = 10; for (let i = 0; i < k; i++) d += `L${(i / k) * W},60Q${((i + 0.5) / k) * W},150 ${((i + 1) / k) * W},60`; paper(c, d + `L${W},0Z`, C.yellow, 10);
       for (let i = 0; i < 18; i++) { const x = (i / 17) * W, y = 190 + Math.sin((i / 17) * Math.PI * 3) * 26; circ(c, x, y, 11, [C.red, C.yellow, C.white, C.pink][i % 4]); }
-      floor(c, W, 820, '#F2B33D'); for (let i = 0; i < 40; i++) { c.save(); c.translate((i * 331) % W, 850 + ((i * 67) % 140)); c.rotate(i); box(c, -9, -5, 18, 10, 2, [C.red, C.white, C.blue, C.pink][i % 4]); c.restore(); }
+      floor(c, W, 820, '#F2B33D'); for (let i = 0; i < 40; i++) { c.save(); c.translate(((i * 0.618) % 1) * W, 850 + ((i * 67) % 140)); c.rotate(i); box(c, -9, -5, 18, 10, 2, [C.red, C.white, C.blue, C.pink][i % 4]); c.restore(); }
     },
     games: [
       { id: 'animal', play: Follow, icon: (c) => { circ(c, 0, 8, 74, '#F4C19A'); for (const s of [-1, 1]) { c.save(); c.scale(s, 1); fill(c, 'M30,-56Q56,-112 78,-104Q88,-60 70,-26Z', C.ink); line(c, 'M26,22L88,8M26,36L86,42', C.ink, 7); oval(c, 28, -8, 9, 12, C.ink); c.restore(); } fill(c, 'M-14,14Q0,8 14,14Q8,30 0,30Q-8,30 -14,14Z', '#F2637E'); }, round: paintRound },
@@ -333,7 +334,7 @@ export const WORLDS = [
     ],
   },
   {
-    id: 'craft', color: '#FFD36B', dark: '#B8741A',
+    id: 'craft', host: 0, color: '#FFD36B', dark: '#B8741A',
     room(c, W) {
       c.fillStyle = '#FFDF8F'; c.fillRect(0, 0, W, 1000);
       c.strokeStyle = 'rgba(200,130,30,.16)'; c.lineWidth = 4; for (let y = 50; y < 1000; y += 74) { c.beginPath(); c.moveTo(0, y); c.bezierCurveTo(W * 0.3, y + 34, W * 0.6, y - 34, W, y + 10); c.stroke(); }
@@ -376,7 +377,7 @@ for (const w of WORLDS) {
     g.world = w;
     if (g.bg) { // mazes fill the screen, so they get a plain ground instead of a room
       const room = w.room;
-      g.world = Object.create(w, { room: { value: (c, W2) => { if (w.id === 'magic') { room(c, W2); c.fillStyle = 'rgba(42,23,72,.55)'; c.fillRect(0, 0, W2, 1000); return; } c.fillStyle = g.bg; c.fillRect(0, 0, W2, 1000); for (let i = 0; i < 70; i++) { const x = (i * 317) % W2, y = (i * 191) % 1000; if (i % 4) line(c, `M${x},${y}l-7,-15M${x},${y}l7,-15`, shade(g.bg, -0.14), 6); else { circ(c, x, y + 6, 27, shade(g.bg, -0.22)); circ(c, x, y, 27, shade(g.bg, -0.1)); circ(c, x - 7, y - 7, 9, shade(g.bg, 0.12)); } } } } });
+      g.world = Object.create(w, { room: { value: (c, W2) => { if (w.id === 'magic') { room(c, W2); c.fillStyle = 'rgba(42,23,72,.55)'; c.fillRect(0, 0, W2, 1000); return; } c.fillStyle = g.bg; c.fillRect(0, 0, W2, 1000); for (let i = 0; i < 70; i++) { const x = ((i * 0.618) % 1) * W2, y = (i * 191) % 1000; if (i % 4) line(c, `M${x},${y}l-7,-15M${x},${y}l7,-15`, shade(g.bg, -0.14), 6); else { circ(c, x, y + 6, 27, shade(g.bg, -0.22)); circ(c, x, y, 27, shade(g.bg, -0.1)); circ(c, x - 7, y - 7, 9, shade(g.bg, 0.12)); } } } } });
     }
   }
 }
