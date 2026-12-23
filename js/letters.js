@@ -1,13 +1,17 @@
-// Writing small letters: trace a few different ones every time, or a whole word (her own name).
+// Writing small letters: trace a few different ones every time, or the name of someone in the family.
 // The shapes are plain print, in the order and direction children learn to write them.
-import { W, H, TAU, Track, clamp, lerp, shuffle, ease } from './core.js';
-import { C, shade, fill, line, circ, box } from './art.js';
-import { Follow } from './games.js';
-import { sfx } from './audio.js';
-import { Ship } from './space.js';
+import { W, TAU, Track, clamp, dist, lerp, shuffle, ease } from './core.js';
+import { C, shade, fill, line, circ, box, put } from './art.js';
+import { Follow, Play } from './games.js';
+import { sfx, sayWord } from './audio.js';
+import { WORDS, picture } from './words.js';
+import { Ship, SPACE } from './space.js';
 
-/** The word of the name game. */
-const NAME = 'hailey';
+/** The name game: who is who, in the order of the first screen. */
+const NAMES = { little: 'mia', big: 'hailey', mum: 'mama', dad: 'papa', dog: 'nala', cat: 'azrael' };
+const PET = { dog: true, cat: true };
+/** Someone from NAMES, person or pet, dressed for space. */
+function someone(app, who, { pet = 1, ...o }) { const k = PET[who] ? app.pet({ ...o, who, scale: o.scale * pet }) : app.kid({ ...o, who }); SPACE.wear(k); return k; }
 
 /**
  * Every letter: w is its width, d its strokes in order, each drawn from where the pencil starts.
@@ -64,7 +68,7 @@ class Write extends Follow {
     this.ls = ls.map((l, i) => ({ ...l, i, X: left + l.x * s, col: INKS[(i + this.round) % INKS.length], hop: 0 }));
     for (const l of this.ls) l.d.forEach((d, k) => strokes.push({ track: Track.svg(d, l.X, y, s, 5), l, last: k === l.d.length - 1 }));
     super.setup({
-      kid, strokes, snd: 'brush', step: 55, reach: 95, ahead: 130, bias: 0.12, pause: this.pause,
+      kid, strokes, snd: 'brush', step: 55, reach: clamp(62 * s, 72, 95), ahead: clamp(82 * s, 90, 130), bias: 0.12, pause: this.pause,
       under: (c) => {
         const x0 = left - 95, x1 = left + w * s + 95, top = Math.min(...ls.map((l) => ('bdfhklt'.includes(l.ch) ? -200 : 'ij'.includes(l.ch) ? -160 : -100))) * s + y - 75, low = (ls.some((l) => 'gjpqy'.includes(l.ch)) ? 95 : 10) * s + y + 65;
         box(c, x0, top + 12, x1 - x0, low - top, 34, 'rgba(10,20,50,.25)'); box(c, x0, top, x1 - x0, low - top, 34, '#FFFDF6');
@@ -96,43 +100,84 @@ class Write extends Follow {
 
 // ---- a few letters, others every time
 const ago = { get() { try { return JSON.parse(localStorage.getItem('letters')) ?? []; } catch { return []; } }, set(v) { try { localStorage.setItem('letters', JSON.stringify(v)); } catch { /* then they may come back sooner */ } } };
-/** The letters of this game: none of the last twenty. */
+const RARE = ['c', 'q', 'x', 'y']; // hardly any words for a child, so at most one of these in a game
+/** The letters of this game: none of the last sixteen. */
 function draw(n) {
-  const old = ago.get(), all = Object.keys(LETTERS), some = shuffle(all.filter((l) => !old.includes(l))).slice(0, n);
-  ago.set([...old, ...some].slice(-20)); return some;
+  const old = ago.get().slice(-16), free = shuffle(Object.keys(LETTERS).filter((l) => !old.includes(l))), rare = free.find((l) => RARE.includes(l));
+  const some = free.filter((l) => l === rare || !RARE.includes(l)).slice(0, n);
+  ago.set([...old, ...some].slice(-16)); return some;
 }
 export class Letters extends Write {
   setup() {
     this.set ??= draw(this.rounds);
     const ch = this.set[this.round], tall = /[bdfhklt]/.test(ch), tail = /[gjpqy]/.test(ch), s = tall && !tail ? 2.9 : 3.1;
-    this.pause = 1.9; this.done = null;
-    this.write(ch, { x: W / 2 + 110, y: tall ? 800 : tail ? 540 : 690, s, kid: this.app.kid({ x: 125, y: 965, scale: 0.66, host: true }) });
+    this.pause = 2.4; this.ch = ch; this.pic = { x: Math.min(W - 150, W / 2 + 10 + (LETTERS[ch].w * s) / 2 + 300), y: 470, born: 0, hop: 0 };
+    this.after(0.35, () => { this.tween(this.pic, { born: 1 }, 0.5, ease.back); sfx.pop(); });
+    this.done = () => { this.after(0.5, () => this.show()); return 0.8; };
+    this.write(ch, { x: W / 2 + 10, y: tall ? 800 : tail ? 540 : 690, s, kid: this.app.kid({ x: 125, y: 965, scale: 0.66, host: true }) });
+  }
+  /** The picture hops and its word is spoken. */
+  show() { sayWord(WORDS[this.ch][0]); this.pic.hop = 0; this.tween(this.pic, { hop: 1 }, 0.9, ease.lin, () => { this.pic.hop = 0; }); this.burst(this.pic.x, this.pic.y, 12, { kind: 'star', color: [C.yellow, '#fff'], speed: 380, size: 15 }); }
+  down(p) { if (dist(p.x, p.y, this.pic.x, this.pic.y) < 115) { sfx.boing(); this.show(); } else super.down(p); }
+  draw(c) {
+    super.draw(c);
+    const q = this.pic, h = Math.abs(Math.sin(q.hop * TAU)) * 50; if (q.born <= 0) return;
+    put(c, picture(this.ch), q.x, q.y - h, { scale: 1.45 * q.born, rot: Math.sin(this.t * 1.8) * 0.05, lift: 12 + h * 0.3 });
   }
 }
 
-// ---- her own name
+// ---- names: first tap whose, then write it, with that person or pet beside it
 export class Name extends Write {
   setup() {
-    const { w } = lay(NAME), kid = this.app.kid({ x: 118, y: 970, scale: 0.6, host: true }), s = Math.min(1.75, (W - 250 - 230) / w);
-    this.g.guest = 'big'; this.ship = null; // she is the one who dances at the party
-    this.pause = this.round ? 3.4 : 2;
+    const who = this.who = this.g.guest, name = this.name = NAMES[who], { w } = lay(name), s = Math.min(/[bdfhklt]/.test(name) ? 1.75 : 2.2, (W - 250 - 230) / w);
+    this.ship = null; this.pause = this.round ? 3.4 : 2;
     this.done = () => { this.ls.forEach((l, i) => this.after(0.2 + i * 0.18, () => { sfx.note(i + 3); this.burst(l.X + (l.w * this.sc) / 2, this.base - 50 * this.sc, 7, { kind: 'star', color: [l.col, C.yellow], speed: 360, size: 15 }); })); if (this.round) this.after(1.3, () => this.fly()); return 1.4; };
-    this.write(NAME, { x: 250 + (W - 250) / 2, y: 610, s, kid, faint: this.round > 0 }); // the second time with less help
+    this.write(name, { x: 250 + (W - 250) / 2, y: 610, s, kid: someone(this.app, who, { x: 122, y: 970, scale: 0.6, pet: 1.55 }), faint: this.round > 0 }); // the second time with less help
   }
-  /** Her rocket comes by, with her name behind it. */
-  fly() { this.ship = new Ship(this.app, 0, 0, 0.5, { nose: C.pink, body: C.white, band: C.yellow, finL: C.purple, finR: C.purple }, { host: true }); this.kids = [this.kid, this.ship.kid]; this.ship.burn = 1; this.way = 0; sfx.toot(); this.tween(this, { way: 1 }, 3.3, ease.lin); }
+  /** The rocket comes by, with the name behind it. */
+  fly() { this.ship = new Ship(this.app, 0, 0, 0.5, { nose: C.pink, body: C.white, band: C.yellow, finL: C.purple, finR: C.purple }, { who: this.who }); this.kids = [this.kid, this.ship.kid]; this.ship.burn = 1; this.way = 0; sfx.toot(); this.tween(this, { way: 1 }, 3.3, ease.lin); }
   draw(c) {
     super.draw(c); if (!this.ship) return;
-    const { w } = lay(NAME), long = w * 0.8 + 110, x = lerp(-300, W + long + 500, this.way), y = 250 + Math.sin(this.way * 9) * 24;
+    const { w } = lay(this.name), long = w * 0.8 + 110, x = lerp(-300, W + long + 500, this.way), y = 250 + Math.sin(this.way * 9) * 24;
     c.save(); c.translate(x, y);
     line(c, 'M-120,0L-215,0', '#fff', 6); box(c, -210 - long, -124, long, 268, 30, 'rgba(10,20,50,.25)'); box(c, -210 - long, -134, long, 268, 30, C.yellow);
-    c.save(); c.translate(-210 - long / 2, 4); word(c, NAME, 0.76, { edge: 16 }); c.restore();
+    c.save(); c.translate(-210 - long / 2, 4); word(c, this.name, 0.76, { edge: 16 }); c.restore();
     c.rotate(TAU / 4); this.ship.draw(c, this.t); c.restore();
   }
+}
+/** Whose name? Always in the same places, so that a child who can't read yet finds them again. */
+export class Whose extends Play {
+  begin() {
+    this.idle = 1.5; this.r = 135; this.picked = null; const gap = Math.min(400, (W - 300) / 2 - 10);
+    this.faces = Object.entries(NAMES).map(([id, name], i) => {
+      const k = PET[id] ? this.app.pet({ who: id, scale: 1.15 }) : this.app.kid({ who: id, x: 0, y: 0, head: this.r / 172 }); k.still = true; k.update(0); k.still = false; // sit down first, then measure
+      const n = k.at('nose'); k.x -= n.x; k.y += (PET[id] ? 34 : 26) - n.y;
+      return { id, name, k, x: W / 2 + ((i % 3) - 1) * gap, y: i < 3 ? 265 : 700, born: 0, hop: 0 };
+    });
+    this.kids = this.faces.map((f) => f.k);
+    this.faces.forEach((f, i) => this.after(0.2 + i * 0.1, () => { this.tween(f, { born: 1 }, 0.5, ease.back); sfx.note(i, 0.14); }));
+    this.after(1.4, () => this.faces.forEach((f, i) => this.after(i * 0.25, () => { if (!this.picked) f.k.play(PET[f.id] ? 'nod' : 'wave'); })));
+  }
+  down(p) {
+    const f = !this.picked && this.faces.find((o) => dist(p.x, p.y, o.x, o.y + 40) < this.r + 50);
+    if (!f) { sfx.squeak(); return; }
+    this.picked = f; sfx.yes(); f.k.play('cheer'); this.burst(f.x, f.y - 60, 24, { kind: 'star' }); this.tween(f, { hop: 1 }, 0.5, ease.lin);
+    this.after(0.55, () => this.app.play(this.g, f.x, f.y, f.id));
+  }
+  draw(c) {
+    const { r } = this;
+    for (const f of this.faces) {
+      const k = Math.max(0.01, f.born) * (1 + Math.sin(f.hop * Math.PI) * 0.15); c.save(); c.translate(f.x, f.y); c.scale(k, k);
+      circ(c, 0, 10, r, 'rgba(10,20,50,.3)'); circ(c, 0, 0, r, '#FFFDF6'); circ(c, 0, 0, r - 12, '#8FC1F2');
+      c.save(); c.beginPath(); c.arc(0, 0, r - 12, 0, TAU); c.clip(); f.k.draw(c, { shadow: false }); c.restore();
+      c.translate(0, r + 66); word(c, f.name, 0.5, { edge: 24 }); c.restore();
+    }
+  }
+  hint() { const f = this.faces[1]; return this.picked || f.born < 0.9 ? null : [{ x: f.x, y: f.y }]; }
 }
 export const lettersIcon = (c) => {
   box(c, -88, -72, 176, 144, 20, '#FFFDF6'); c.fillStyle = '#A9CFE6'; c.fillRect(-76, 46, 152, 4);
   c.save(); c.translate(-40, 12); word(c, 'a', 0.62, { ink: C.red }); c.restore();
   c.save(); c.translate(14, 40); c.scale(0.5, 0.5); c.lineCap = 'round'; line(c, LETTERS.b.d[0], '#DAD6E6', 32); line(c, 'M0,-200L0,-70', C.blue, 32); c.translate(0, -70); crayon(c, C.blue); c.restore();
 };
-export const nameIcon = (c) => { const { w } = lay(NAME); word(c, NAME, 184 / (w + PEN), { edge: 26 }); };
+export const nameIcon = (c) => { const { w } = lay(NAMES.big); word(c, NAMES.big, 184 / (w + PEN), { edge: 26 }); };

@@ -36,8 +36,10 @@ const starNum = (n, lit) => sprite(`starnum|${n}|${lit}`, 170, (c) => { const co
 
 // ---- the world
 const helmet = (kid) => (c) => {
-  const [x, y] = kid.def.anchors.nose.at; // the head's middle is a little above the nose
-  c.save(); c.translate(x, y - 48); c.beginPath(); c.arc(0, -6, 186, 0, TAU); c.fillStyle = 'rgba(190,230,255,.16)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.92)'; c.lineWidth = 13; c.stroke();
+  c.save();
+  if (kid.def.anchors) { const [x, y] = kid.def.anchors.nose.at; c.translate(x, y - 48); } // the head's middle is a little above the nose
+  else { c.translate(0, -14); c.scale(0.72, 0.72); } // a pet's head is smaller
+ c.beginPath(); c.arc(0, -6, 186, 0, TAU); c.fillStyle = 'rgba(190,230,255,.16)'; c.fill(); c.strokeStyle = 'rgba(255,255,255,.92)'; c.lineWidth = 13; c.stroke();
   line(c, 'M-142,-66Q-118,-122 -66,-146', 'rgba(255,255,255,.8)', 15); circ(c, -36, -156, 7, 'rgba(255,255,255,.8)'); c.restore();
 };
 function planet(c, x, y, r, col, ring) {
@@ -69,7 +71,8 @@ function rocketArt(c, cols = {}) {
 export class Ship {
   constructor(app, x, y, scale, cols, who = {}) {
     Object.assign(this, { x, y, scale, cols, up: 0, burn: 0 });
-    const k = this.kid = app.kid({ x: 0, y: 0, head: 0.4, still: true, ...who }); k.y = -36 - k.at('nose').y;
+    const pet = who.who === 'dog' || who.who === 'cat', k = this.kid = pet ? app.pet({ scale: 0.62, still: true, ...who }) : app.kid({ x: 0, y: 0, head: 0.4, still: true, ...who }); k.update(0); const n = k.at('nose');
+    if (pet) k.x = -n.x; k.y = (pet ? -28 : -36) - n.y;
   }
   launch(sc) {
     this.kid.play('giggle'); sfx.whoosh(); sc.tween(this, { burn: 1 }, 0.5);

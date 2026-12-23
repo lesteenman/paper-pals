@@ -6,7 +6,8 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 - `js/worlds.js`: the worlds and their games. A new reskin is one entry in a `games` list.
 - `js/paint.js`: face paint and make-up: the DESIGNS, the MAKEUP, the free painting game, and tapping who gets painted. `js/close.js`: drawing on a face close up.
 - `js/space.js`: the space world, the harder games: numbers in order (Countdown, Stars), the missing number (Gap), mixing paint (Mix, Paintwork). `mix()` says what colour two or three paints make; `SKY` holds the star pictures.
-- `js/letters.js`: writing small letters: the 26 shapes with their stroke order (LETTERS), a few different ones each game, and a name.
+- `js/letters.js`: writing small letters: the 26 shapes with their stroke order (LETTERS), a few different ones each game, and the names of the family (NAMES).
+- `js/words.js`: the picture and Dutch word that go with each letter.
 - `js/family.js`: everyone at home: free play with picture buttons for clothes and actions. It never ends (`endless`), and its card opens it directly.
 - `js/bite.js`: the biting mouse: press teeth until it snaps shut.
 - `js/pets.js`: the pets' own world: scooping poop, catching flying pets, and helping a scared pet jump onto a train.

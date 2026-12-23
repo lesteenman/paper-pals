@@ -50,10 +50,10 @@ export const app = {
   home() { stage.go(() => new Home(), W / 2, H / 2); },
   /** A world with `direct` has no menu: its card opens its first game, and leaving that goes home. */
   menu(w, x, y) { if (w.direct) { this.home(); return; } this.world = WORLDS.find((q) => q.id === w.id); stage.go(() => new Menu(this.world), x, y); },
-  /** Some games first ask who it is for (`choose`), unless `who` says so. */
+  /** Some games first ask who it is for (`choose`: true, or a scene of its own), unless `who` says so. */
   play(g, x, y, who) {
     this.world = g.world; if (g.choose) g.guest = who;
-    const S = g.choose && !who ? Choose : g.play;
+    const S = g.choose && !who ? (g.choose === true ? Choose : g.choose) : g.play;
     stage.go(() => new S(g, app), x, y);
   },
   party(g) { this.won.add(g.id); store.set('won', [...this.won]); stage.go(() => new Party(g)); },
@@ -201,8 +201,10 @@ class Party extends Scene {
   constructor(g) {
     super();
     this.g = g; this.back = new Backdrop((c, full) => { g.world.room(c, full); c.fillStyle = 'rgba(45,20,70,.28)'; c.fillRect(0, 0, full, H); });
-    this.kid = app.kid({ who: g.guest, x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance'); // a patient who got better dances at the party
+    const star = PETS.some((d) => d.id === g.guest); // sometimes the party is for the dog or the cat
+    this.kid = star ? app.pet({ who: g.guest, x: W / 2, y: 930, scale: 1.6, sit: false }) : app.kid({ who: g.guest, x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance'); // a patient who got better dances at the party
     this.pets = [app.pet({ who: 'dog', x: W / 2 - 330, y: 950, scale: 0.95, sit: false }), app.pet({ who: 'cat', x: W / 2 + 330, y: 950, scale: 0.95, sit: false, flip: true })];
+    if (star) this.pets = [app.kid({ who: 'little', x: W / 2 - 380, y: 950, scale: 0.75 }), app.kid({ who: 'big', x: W / 2 + 380, y: 950, scale: 0.75 })];
     for (const q of this.pets) q.play('dance');
     if (g.look) this.kid.hooks = g.look; // still wearing the face paint
     g.wear?.(this.kid); // or the new hairdo
