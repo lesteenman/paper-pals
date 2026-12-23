@@ -4,6 +4,7 @@ Tablet games for ages 2 to 4. Plain JavaScript on one canvas: no build step, no 
 Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" puts it on the tablet, and it then works offline.
 
 - `js/worlds.js`: the five worlds and 24 games. A new reskin is one entry in a `games` list.
+- `js/paint.js`: face paint and make-up: the DESIGNS, the MAKEUP, the free painting game, and tapping who gets painted. `js/close.js`: drawing on a face close up.
 - `js/games.js`: the five ways to play (Match, Follow, Maze, Rub, Pop).
 - `js/props.js`: every object that can be dragged, filled or driven.
 - `js/character.js`: the family (`FAMILY`), the cat and dog (`PETS`) and four invented kids (`CAST`, unused). Replace this file to swap them. `app.kid` and `app.pet` in `js/main.js` choose who appears; `host` in `js/worlds.js` is the regular of each world.

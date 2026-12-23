@@ -5,21 +5,14 @@ import { C, KEYS, shade, fill, line, circ, oval, box, paper, put, silhouette, st
 import { thing, shapeSticker, SHAPES, SHAPE_COLOR, dress } from './props.js';
 import { Match, Follow, Maze, Rub, Pop, dots } from './games.js';
 import { sfx } from './audio.js';
+import { closeUp, glue, rel } from './close.js';
+import { paintRound, makeupRound, Free } from './paint.js';
 
 // ---- layout helpers
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
 const colors = (n) => shuffle(KEYS).slice(0, n);
 /** The world's own kid, watching from the corner. */
 const stand = (app, o = {}) => app.kid({ x: 140, y: 965, scale: 0.7, host: true, ...o });
-/** Someone close up: `size` is the scale of the head's own space, whoever it is. Tools and paint use the same scale. */
-const closeUp = (app, size, noseY, o = {}) => { const k = app.kid({ x: W / 2, y: 0, head: size, still: true, ...o }); k.y = noseY - k.at('nose').y; k.update(0); k.size = size; return k; };
-/** Draw in stage coordinates, but glued to the head. Call while the person is at rest. */
-const glue = (kid, fn) => {
-  const n = kid.at('nose'), [ax, ay] = kid.def.anchors.nose.at, s = kid.size;
-  return (c) => { c.save(); c.translate(ax, ay); c.scale(1 / s, 1 / s); c.translate(-n.x, -n.y); fn(c); c.restore(); };
-};
-/** From the nose, in the head's own units, to the stage. */
-const rel = (kid) => { const n = kid.at('nose'), s = kid.size; return (x, y) => ({ x: n.x + x * s, y: n.y + y * s }); };
 
 // ---- recipes shared by several worlds
 const countGame = (target, item, tScale = 1) => (lv, sc) => {
@@ -165,56 +158,6 @@ function washRound(lv, sc) {
   };
 }
 
-function paintRound(lv, sc) {
-  const kid = closeUp(sc.app, 2.15, 545), at = rel(kid), S = kid.size, ex = Math.abs(kid.def.anchors.eyeL.at[0]), ey = kid.def.anchors.eyeL.at[1] - kid.def.anchors.nose.at[1];
-  const L = (pts, col, w) => ({ track: Track.through(pts.map(([x, y]) => at(x, y))), col, w });
-  const both = (pts, col, w) => [L(pts, col, w), L(pts.map(([x, y]) => [-x, y]), col, w)];
-  let strokes, extra = () => {};
-  if (lv === 0) {
-    strokes = [...both([[-30, 8], [-74, -1], [-122, -16]], C.ink, 8), ...both([[-30, 21], [-74, 25], [-118, 34]], C.ink, 8)];
-    extra = (c, k) => { c.save(); c.translate(...kid.def.anchors.nose.at); c.scale(k, k); fill(c, 'M-20,-9Q0,-17 20,-9Q12,12 0,14Q-12,12 -20,-9Z', '#F2637E'); c.restore(); };
-    kid.hooks.top = (c) => { if (sc.done) for (const s of [-1, 1]) { c.save(); c.translate(s * 88, -596); c.scale(sc.done, sc.done); c.rotate(s * 0.25); fill(c, 'M-46,30Q-34,-70 0,-88Q34,-70 46,30Z', C.ink); fill(c, 'M-24,24Q-16,-38 0,-54Q16,-38 24,24Z', '#F7A3B8'); c.restore(); } };
-  } else if (lv === 1) {
-    const wing = [[-7, -14], [-18, ey - 44], [-ex - 26, ey - 54], [-ex - 66, ey - 22], [-ex - 48, ey + 22], [-ex - 22, ey + 44], [-26, ey + 40], [-7, -8]], a = pick(['purple', 'blue', 'pink']);
-    strokes = both(wing, C[a], 11);
-    extra = (c, k, g) => { c.globalAlpha = 0.45 * k; g((q) => { for (const st of strokes) { q.beginPath(); st.track.trace(q); q.fillStyle = C[a]; q.fill(); } }); c.globalAlpha = 1; };
-  } else {
-    const star = (cx, cy, r) => { const p = []; for (let i = 0; i <= 10; i++) { const a = -TAU / 4 + (i / 10) * TAU, q = i % 2 ? r * 0.62 : r; p.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]); } return p; };
-    strokes = [L(star(ex, ey, 62), C.yellow, 12), L([[-ex - 34, 34], [-ex - 48, 10], [-ex - 30, -2], [-ex - 14, 12], [-ex + 2, -2], [-ex + 20, 10], [-ex + 4, 34], [-ex - 14, 50], [-ex - 34, 34]], C.red, 11)];
-    extra = (c, k, g) => { c.globalAlpha = 0.5 * k; g((q) => { for (const st of strokes) { q.beginPath(); st.track.trace(q); q.fillStyle = st.col; q.fill(); } }); c.globalAlpha = 1; };
-  }
-  const ink = glue(kid, (c) => { for (const st of strokes) if (st.s > 1) { c.beginPath(); st.track.trace(c, 0, st.s); c.strokeStyle = st.col; c.lineWidth = st.w * S; c.lineCap = c.lineJoin = 'round'; c.stroke(); } });
-  kid.hooks.paint = (c) => { ink(c); if (sc.done) extra(c, sc.done, (fn) => glueNow(fn)(c)); };
-  const n0 = kid.at('nose'), an = kid.def.anchors.nose.at;
-  const glueNow = (fn) => (c) => { c.save(); c.translate(...an); c.scale(1 / S, 1 / S); c.translate(-n0.x, -n0.y); fn(c); c.restore(); };
-  return {
-    done: 0, kid, strokes, snd: 'brush', step: 40, reach: 170, pause: 2.4,
-    path: (c, st, i) => { if (i >= sc.cur) { c.globalAlpha = i === sc.cur ? 1 : 0.45; dots(c, st, '#fff', 8, 30); c.globalAlpha = 1; } },
-    tool: (c, h, st) => put(c, thing('brush', st.col), -52, 76, { scale: 1.1, lift: 14 }),
-    finish: () => { sc.tween(sc, { done: 1 }, 0.5); sfx.sparkle(); return 0.6; },
-  };
-}
-
-function blushRound(lv, sc) {
-  const kid = closeUp(sc.app, 2.15, 545, lv ? { next: true } : {}), A = kid.def.anchors, sp = (n, r, dy = 0) => { const p = kid.at(n); return { x: p.x, y: p.y + dy * kid.size, r }; };
-  const [cc, lc, ec] = [pick(['#F2637E', '#F58A2C', '#E85FA8']), pick(['#D7263D', '#C2367A', '#E8483F']), pick([C.blue, C.purple, C.green])];
-  const cheeks = [sp('cheekL', 70), sp('cheekR', 70)], lips = [sp('mouth', 60)], lids = [sp('eyeL', 60, -26), sp('eyeR', 60, -26)];
-  kid.hooks.paint = (c) => {
-    ['cheekL', 'cheekR'].forEach((n, i) => { c.globalAlpha = 0.62 * cheeks[i].k; oval(c, ...A[n].at, 34 * (0.6 + 0.4 * cheeks[i].k), 26 * (0.6 + 0.4 * cheeks[i].k), cc); });
-    ['eyeL', 'eyeR'].forEach((n, i) => { c.globalAlpha = 0.75 * lids[i].k; oval(c, A[n].at[0], A[n].at[1] - 19, 33, 22, ec); });
-    c.globalAlpha = 1;
-  };
-  kid.hooks.face = (c) => { if (kid.mouth !== 'smile') return; c.save(); c.globalAlpha = lips[0].k; c.translate(...A.mouth.at); fill(c, 'M-34,-9Q-14,-22 0,-11Q14,-22 34,-9Q0,27 -34,-9Z', lc); line(c, 'M-24,-6Q0,5 24,-6', shade(lc, -0.35), 4); c.restore(); };
-  return {
-    kid, phases: [
-      { spots: cheeks, tool: thing('puff'), snd: 'brush', work: 480, fx: { kind: 'puff', color: '#FFC5D6', speed: 120, g: -40, size: 16 } },
-      { spots: lips, tool: thing('lipstick'), snd: 'brush', work: 480 },
-      { spots: lids, tool: thing('brush', ec), snd: 'brush', work: 420, fx: { kind: 'star', color: [ec, '#fff'], speed: 220, size: 13 } },
-    ],
-    over2(c) { if (sc.ph < 3) for (const s of sc.phase.spots) if (s.k < 1) { c.globalAlpha = 0.5 + 0.3 * Math.sin(sc.t * 5); c.beginPath(); c.arc(s.x, s.y, 74, 0, TAU); c.setLineDash([18, 18]); c.strokeStyle = '#fff'; c.lineWidth = 7; c.stroke(); c.setLineDash([]); c.globalAlpha = 1; } },
-  };
-}
-
 // ---- rooms
 const floor = (c, W, y, col) => { paper(c, `M0,${y}L${W},${y}L${W},1000L0,1000Z`, col, -8); };
 const windowAt = (c, x, y, w, h, frame, sky) => { box(c, x - 12, y - 4, w + 24, h + 24, 22, 'rgba(45,20,70,.15)'); box(c, x - 12, y - 12, w + 24, h + 24, 22, frame); box(c, x, y, w, h, 14, sky); };
@@ -330,8 +273,9 @@ export const WORLDS = [
       floor(c, W, 820, '#F2B33D'); for (let i = 0; i < 40; i++) { c.save(); c.translate(((i * 0.618) % 1) * W, 850 + ((i * 67) % 140)); c.rotate(i); box(c, -9, -5, 18, 10, 2, [C.red, C.white, C.blue, C.pink][i % 4]); c.restore(); }
     },
     games: [
-      { id: 'animal', play: Follow, icon: (c) => { circ(c, 0, 8, 74, '#F4C19A'); for (const s of [-1, 1]) { c.save(); c.scale(s, 1); fill(c, 'M30,-56Q56,-112 78,-104Q88,-60 70,-26Z', C.ink); line(c, 'M26,22L88,8M26,36L86,42', C.ink, 7); oval(c, 28, -8, 9, 12, C.ink); c.restore(); } fill(c, 'M-14,14Q0,8 14,14Q8,30 0,30Q-8,30 -14,14Z', '#F2637E'); }, round: paintRound },
-      { id: 'blush', play: Rub, rounds: 2, icon: (c) => { put(c, thing('puff'), -30, 22, { scale: 0.95 }); put(c, thing('lipstick'), 50, -12, { scale: 0.9, rot: 0.25 }); }, round: blushRound },
+      { id: 'animal', play: Follow, choose: true, icon: (c) => { circ(c, 0, 8, 74, '#F4C19A'); for (const s of [-1, 1]) { c.save(); c.scale(s, 1); fill(c, 'M30,-56Q56,-112 78,-104Q88,-60 70,-26Z', C.ink); line(c, 'M26,22L88,8M26,36L86,42', C.ink, 7); oval(c, 28, -8, 9, 12, C.ink); c.restore(); } fill(c, 'M-14,14Q0,8 14,14Q8,30 0,30Q-8,30 -14,14Z', '#F2637E'); }, round: paintRound },
+      { id: 'blush', play: Rub, choose: true, icon: (c) => { put(c, thing('puff'), -30, 22, { scale: 0.95 }); put(c, thing('lipstick'), 50, -12, { scale: 0.9, rot: 0.25 }); }, round: makeupRound },
+      { id: 'free', play: Free, choose: true, rounds: 1, icon: (c) => { circ(c, -8, 10, 78, '#F4C19A'); oval(c, -34, -4, 9, 12, C.ink); oval(c, 18, -4, 9, 12, C.ink); line(c, 'M-30,40Q-8,58 14,40', C.ink, 7); line(c, 'M-74,18Q-62,-6 -52,20T-34,20', C.blue, 11); line(c, 'M20,24Q40,4 58,26', C.red, 11); c.save(); c.translate(-8, -44); fill(c, starPath(20), C.yellow); c.restore(); put(c, thing('brush', 'green'), 58, -30, { scale: 0.8 }); }, round: () => ({}) },
       { id: 'pots', play: Match, fx: 'splash', icon: (c) => { put(c, thing('pot', 'red'), 0, 34, { scale: 0.75 }); put(c, thing('brush', 'red'), 10, -38, { scale: 0.85 }); }, round: colorGame('pot', ['brush'], 1.15) },
       { id: 'crowns', play: Match, count: true, icon: (c) => { put(c, thing('crown', 'yellow', 3), 0, 14, { scale: 0.68 }); put(c, thing('gem', 'pink'), 0, -66, { scale: 0.5 }); }, round: countGame('crown', 'gem') },
     ],
