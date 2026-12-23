@@ -15,6 +15,7 @@ import { bathroom } from './bathroom.js';
 import { PETS_WORLD } from './pets.js';
 import { trainsWorld } from './trains.js';
 import { SPACE } from './space.js';
+import { Letters, Name, lettersIcon, nameIcon } from './letters.js';
 
 // ---- layout helpers
 const spread = (n, from, to) => Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
@@ -191,6 +192,9 @@ const drive = { id: 'train', play: Follow, icon: (c) => { line(c, 'M-100,56L100,
       finish: () => { sfx.toot(); return 0.5; },
     };
   } };
+
+SPACE.games.unshift({ id: 'name', play: Name, rounds: 2, round: () => ({}), icon: nameIcon });
+SPACE.games.splice(4, 0, { id: 'letters', play: Letters, rounds: 4, round: () => ({}), icon: lettersIcon });
 
 export const WORLDS = [
   {
