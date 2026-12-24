@@ -81,31 +81,92 @@ const SIGNS = {
   },
 };
 
+/**
+ * The cards, kept while the app is open: who is on them, `base` with only the room, and `shot` with everyone in it.
+ * Each frame only copies shots. While the cards fly in nobody moves; after that a few shots are repainted per frame,
+ * so ten living cards cost no more than three.
+ */
+const cardPics = { gen: -1, map: new Map() };
+const REPAINTS = 3;
+const CARD_PAD = 16;
+const cardCanvas = (cw, ch) => {
+  const k = stage.px, v = document.createElement('canvas');
+  v.width = Math.ceil((cw + CARD_PAD * 2) * k); v.height = Math.ceil((ch + CARD_PAD * 2) * k);
+  const c = v.getContext('2d'); c.setTransform(k, 0, 0, k, v.width / 2, v.height / 2);
+  return c;
+};
+const putCard = (c, v, { cw, ch }) => c.drawImage(v, -cw / 2 - CARD_PAD, -ch / 2 - CARD_PAD, cw + CARD_PAD * 2, ch + CARD_PAD * 2);
+
+const homeBack = new Backdrop((c, w) => {
+  const g = c.createLinearGradient(0, 0, 0, 800); g.addColorStop(0, '#6CC5E8'); g.addColorStop(1, '#D9F1EE'); c.fillStyle = g; c.fillRect(0, 0, w, H);
+  paper(c, `M0,600Q${w * 0.18},450 ${w * 0.4},580T${w * 0.75},540T${w},580L${w},1000L0,1000Z`, '#A5D67C', -10);
+  paper(c, `M0,760Q${w * 0.3},690 ${w * 0.55},735T${w},720L${w},1000L0,1000Z`, '#86C45E', -10);
+  for (let i = 0; i < 26; i++) { const x = ((i * 0.618) % 1) * w, y = 790 + ((i * 53) % 190); circ(c, x, y, 9, [C.white, C.yellow, C.pink][i % 3]); circ(c, x, y, 4, C.orange); }
+});
+
 /** Big cards, each a little scene from its world: three beside each other, or two rows that slide. */
 class Home extends Scene {
   constructor() {
     super();
-    this.back = new Backdrop((c, w) => {
-      const g = c.createLinearGradient(0, 0, 0, 800); g.addColorStop(0, '#6CC5E8'); g.addColorStop(1, '#D9F1EE'); c.fillStyle = g; c.fillRect(0, 0, w, H);
-      paper(c, `M0,600Q${w * 0.18},450 ${w * 0.4},580T${w * 0.75},540T${w},580L${w},1000L0,1000Z`, '#A5D67C', -10);
-      paper(c, `M0,760Q${w * 0.3},690 ${w * 0.55},735T${w},720L${w},1000L0,1000Z`, '#86C45E', -10);
-      for (let i = 0; i < 26; i++) { const x = ((i * 0.618) % 1) * w, y = 790 + ((i * 53) % 190); circ(c, x, y, 9, [C.white, C.yellow, C.pink][i % 3]); circ(c, x, y, 4, C.orange); }
-    });
+    this.back = homeBack;
+    if (cardPics.gen !== stage.cacheId) { cardPics.gen = stage.cacheId; cardPics.map.clear(); }
     const gap = 36, n = WORLDS.length, slides = n > 6, cw = slides ? (W - gap * 2) / 3.3 : (W - gap * 2) / 3, ch = 420, cols = Math.ceil(n / 2);
     this.row = new Slider(slides ? cols * (cw + gap) - gap : 0, app.slid.home);
     this.cards = WORLDS.map((w, i) => {
       const top = slides ? i % 2 === 0 : i < 3, x = slides ? cw / 2 + ((i / 2) | 0) * (cw + gap) : top ? cw / 2 + i * (cw + gap) : W / 2 + (i - 3 - (n - 4) / 2) * (cw + gap), y = (top ? 22 : 22 + ch + 26) + ch / 2; // the strip below is for sound and updates
-      let kid;
-      if (w.pets) kid = app.pet({ who: 'dog', x: -cw * 0.2, y: ch / 2 - 30, scale: 0.86 });
-      else { kid = app.kid({ who: w.host, x: -cw * 0.17, y: 0, head: 0.68, outfit: w.outfit }); w.wear?.(kid); kid.y = -18 - kid.at('nose').y; }
-      const cat = w.pets ? app.pet({ who: 'cat', x: cw * 0.24, y: ch / 2 - 26, scale: 0.8, flip: true }) : null;
-      const pic = sprite(`card|${w.id}|${Math.round(cw)}`, 700, (c) => { c.beginPath(); c.roundRect(-cw / 2, -ch / 2, cw, ch, 46); c.clip(); const k = ch / H; c.translate(-cw / 2, -ch / 2); c.scale(k, k); w.room(c, cw / k); });
-      return { w, x, y, cw, ch, kid, cat, pic, born: 0, hop: 0 };
+      return { w, x, y, cw, ch, born: 0, hop: 0, wait: 0 };
     });
-    this.cards.forEach((q, i) => this.after(0.15 + i * 0.09, () => { this.tween(q, { born: 1 }, 0.5, ease.back); sfx.note(i, 0.12); }));
+    this.live = false; this.entered = false;
     this.nextWave = 1.5;
   }
-  settle(old) { this.t = old.t; this.tweens = []; this.timers = []; for (const q of this.cards) q.born = 1; }
+  /** Makes a card, or takes the one from last time. */
+  prepare(q) {
+    const { w, cw, ch } = q;
+    q.card = cardPics.map.get(w.id);
+    if (q.card) {
+      const busy = [q.card.kid, q.card.cat].filter((o) => o?.action);
+      for (const o of busy) { o.stop(); o.update(0.2); } // left while cheering: come back calm
+      if (busy.length) this.paint(q);
+      return;
+    }
+    let kid, cat = null;
+    if (w.pets) {
+      kid = app.pet({ who: 'dog', x: -cw * 0.2, y: ch / 2 - 30, scale: 0.86 }); cat = app.pet({ who: 'cat', x: cw * 0.24, y: ch / 2 - 26, scale: 0.8, flip: true });
+      for (const o of [kid, cat]) { o.still = true; o.update(0); o.still = false; } // sit down at once
+    } else { kid = app.kid({ who: w.host, x: -cw * 0.17, y: 0, head: 0.68, outfit: w.outfit }); w.wear?.(kid); kid.y = -18 - kid.at('nose').y; kid.update(0); }
+    const b = cardCanvas(cw, ch), k = ch / H;
+    box(b, -cw / 2 - 4, -ch / 2 + 10, cw + 8, ch + 4, 50, 'rgba(45,20,70,.25)');
+    box(b, -cw / 2 - 2, -ch / 2 - 2, cw + 4, ch + 4, 48, '#FFFDF6');
+    b.beginPath(); b.roundRect(-cw / 2, -ch / 2, cw, ch, 46); b.clip();
+    b.translate(-cw / 2, -ch / 2); b.scale(k, k); w.room(b, cw / k);
+    q.card = { kid, cat, base: b.canvas, shot: cardCanvas(cw, ch), t: 0 };
+    cardPics.map.set(w.id, q.card);
+    this.paint(q);
+  }
+  /** Everyone on the card as they are now. */
+  paint(q) {
+    const { w, cw, ch } = q, { kid, cat, base, shot: c, t } = q.card;
+    c.clearRect(-cw, -ch, cw * 2, ch * 2); putCard(c, base, q);
+    c.save(); c.beginPath(); c.roundRect(-cw / 2, -ch / 2, cw, ch, 46); c.clip();
+    if (cat) SIGNS[w.id](c, cw, t); kid.draw(c, { shadow: !!cat }); cat?.draw(c); if (!cat) SIGNS[w.id](c, cw, t);
+    c.restore();
+    c.beginPath(); c.roundRect(-cw / 2 + 5, -ch / 2 + 5, cw - 10, ch - 10, 42); c.strokeStyle = '#FFFDF6'; c.lineWidth = 14; c.stroke();
+  }
+  shows(q) { return Math.abs(q.x - this.row.x - W / 2) <= W / 2 + EDGE + q.cw / 2 + 10; }
+  /** The first time, one card is painted per frame, before any of them moves. */
+  getReady() {
+    let painted = false;
+    for (const q of this.cards) if (!q.card) { if (painted) return; painted = !cardPics.map.has(q.w.id); this.prepare(q); }
+    if (painted) return;
+    this.entered = true;
+    this.cards.forEach((q, i) => this.after(0.15 + i * 0.09, () => { this.tween(q, { born: 1 }, 0.5, ease.back, () => { if (i === this.cards.length - 1) this.live = true; }); sfx.note(i, 0.12); }));
+  }
+  settle(old) {
+    this.t = old.t;
+    if (!old.live) return; // still coming in: that starts over
+    for (const q of this.cards) { this.prepare(q); q.born = 1; }
+    this.entered = this.live = true;
+  }
   down(p) {
     if (Math.hypot(p.x - (W - 50), p.y - 944) < 62) { audio.toggle(); sfx.tap(); return; }
     if (update.on && p.x < 170 && p.y > 910) { update.now(); return; } // for grown-ups: look for a new version now
@@ -116,28 +177,29 @@ class Home extends Scene {
   up(p) {
     if (!this.row.up(p) || this.opening) return;
     const x = p.x + this.row.x, q = this.cards.find((o) => Math.abs(x - o.x) < o.cw / 2 && Math.abs(p.y - o.y) < o.ch / 2);
-    if (q) { this.opening = true; sfx.yes(); q.kid.play('cheer'); q.cat?.play('cheer'); this.tween(q, { hop: 1 }, 0.4, ease.lin, () => { q.hop = 0; }); this.after(0.3, () => (q.w.direct ? app.play(q.w.games[0], q.x - this.row.x, q.y) : app.menu(q.w, q.x - this.row.x, q.y))); return; }
+    if (q && q.born) { this.opening = this.live = true; sfx.yes(); q.card.kid.play('cheer'); q.card.cat?.play('cheer'); this.tween(q, { hop: 1 }, 0.4, ease.lin, () => { q.hop = 0; }); this.after(0.3, () => (q.w.direct ? app.play(q.w.games[0], q.x - this.row.x, q.y) : app.menu(q.w, q.x - this.row.x, q.y))); return; }
     this.burst(p.x, p.y, 5, { kind: 'star', color: '#fff', speed: 250, size: 14 }); sfx.note((p.x / 120) | 0, 0.15);
   }
   update(dt) {
     this.row.update(dt); app.slid.home = this.row.x;
-    for (const q of this.cards) { q.kid.update(dt); q.cat?.update(dt); }
+    if (!this.entered) this.getReady();
+    if (!this.live) return;
+    const seen = this.cards.filter((q) => this.shows(q)), due = (q) => q.wait * (q.card.kid.action ? 3 : 1); // whoever waves goes first
+    for (const q of seen) q.wait += dt;
+    for (const q of seen.sort((a, b) => due(b) - due(a)).slice(0, REPAINTS)) {
+      const d = Math.min(q.wait, 0.1); q.wait = 0;
+      q.card.t += d; q.card.kid.update(d); q.card.cat?.update(d); this.paint(q);
+    }
     this.nextWave -= dt;
-    if (this.nextWave < 0) { this.nextWave = rand(3, 5); const k = pick(this.cards.filter((q) => !q.kid.action)); k?.kid.play(pick(['wave', 'giggle', 'nod'])); }
+    if (this.nextWave < 0) { this.nextWave = rand(3, 5); const k = pick(seen.filter((q) => !q.card.kid.action)); k?.card.kid.play(pick(['wave', 'giggle', 'nod'])); }
   }
   draw(c) {
     this.back.draw(c);
     for (const q of this.cards) {
-      if (Math.abs(q.x - this.row.x - W / 2) > W / 2 + EDGE + q.cw / 2 + 10) continue;
-      const k = Math.max(0.01, q.born) * (1 + Math.sin(q.hop * Math.PI) * 0.06), { cw, ch } = q;
+      if (!q.born || !this.shows(q)) continue;
+      const k = q.born * (1 + Math.sin(q.hop * Math.PI) * 0.06);
       c.save(); c.translate(q.x - this.row.x, q.y); c.scale(k, k);
-      box(c, -cw / 2 - 4, -ch / 2 + 10, cw + 8, ch + 4, 50, 'rgba(45,20,70,.25)');
-      box(c, -cw / 2 - 2, -ch / 2 - 2, cw + 4, ch + 4, 48, '#FFFDF6');
-      put(c, q.pic, 0, 0, { lift: 0 });
-      c.save(); c.beginPath(); c.roundRect(-cw / 2, -ch / 2, cw, ch, 46); c.clip();
-      if (q.cat) SIGNS[q.w.id](c, cw, this.t); q.kid.draw(c, { shadow: !!q.cat }); q.cat?.draw(c); if (!q.cat) SIGNS[q.w.id](c, cw, this.t);
-      c.restore();
-      c.beginPath(); c.roundRect(-cw / 2 + 5, -ch / 2 + 5, cw - 10, ch - 10, 42); c.strokeStyle = '#FFFDF6'; c.lineWidth = 14; c.stroke();
+      putCard(c, q.card.shot.canvas, q);
       c.restore();
     }
     this.row.drawArrows(c, 455, this.t);
