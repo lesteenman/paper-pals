@@ -507,7 +507,7 @@ const EYES = { open: {}, closed: { open: 0 }, happy: { happy: 1 } };
 const MOUTH = { smile: {}, open: { mOpen: .8, mWide: 1 }, ooh: { smile: 0, mOpen: .5, mWide: .5 }, teeth: { teeth: 1 }, sad: { smile: -.7, mWide: .65, mOpen: 0 } };
 
 /* Parts that don't change shape are painted once at screen size, then copied. */
-const baked = new Map();
+const baked = new Map(); let bakedBytes = 0;
 const probe = document.createElement('canvas'); probe.width = probe.height = 48;
 /* The box around what paint() really covers, found on a tiny copy, so no empty pixels are copied each frame. */
 function trim([x, y, w, h], paint) {
@@ -525,8 +525,9 @@ function bake(key, box, res, paint) {
   const [x, y, w, h] = trim(box, paint), cv = document.createElement('canvas'), k = Math.min(res, 1600 / Math.max(w, h));
   cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k);
   const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, -x * k, -y * k); paint(c);
-  baked.set(key, b = { cv, x, y, w: cv.width / k, h: cv.height / k });
-  if (baked.size > 80) baked.delete(baked.keys().next().value);
+  baked.set(key, b = { cv, x, y, w: cv.width / k, h: cv.height / k }); bakedBytes += cv.width * cv.height * 4;
+  // A screen full of small people needs far more than 80 parts: with too few kept, every frame paints them all again.
+  while (baked.size > 80 && (bakedBytes > 40e6 || baked.size > 600)) { const [old, o] = baked.entries().next().value; baked.delete(old); bakedBytes -= o.cv.width * o.cv.height * 4; }
   return b;
 }
 const stamp = (c, b) => c.drawImage(b.cv, b.x, b.y, b.w, b.h);
