@@ -18,6 +18,7 @@ import { Wash, washRound as unicornRound, unicornIcon } from './unicorn.js';
 import { trainsWorld } from './trains.js';
 import { SPACE } from './space.js';
 import { Letters, Name, Whose, lettersIcon, nameIcon } from './letters.js';
+import { DRESSUP } from './dressup.js';
 import { Family, groupPic, livingRoom } from './family.js';
 
 // ---- layout helpers
@@ -353,6 +354,7 @@ export const WORLDS = [
       { id: 'shave', play: Care, rounds: 2, icon: ICONS.shave, round: shaveRound },
     ],
   },
+  DRESSUP,
   PETS_WORLD,
   trainsWorld(drive),
   SPACE,

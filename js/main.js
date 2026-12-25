@@ -7,6 +7,7 @@ import { FAMILY, PETS, Character, Pet } from './character.js';
 import { care } from './bathroom.js';
 import { WORLDS } from './worlds.js';
 import { Choose } from './paint.js';
+import { dressSign } from './dressup.js';
 import { spaceSign } from './space.js';
 import { groupPic } from './family.js';
 import { Slider } from './slide.js';
@@ -72,6 +73,7 @@ const SIGNS = {
   hair(c, w) { put(c, thing('scissors', 'blue', 0.4), w * 0.29, -84, { scale: 0.95, rot: -0.7 }); put(c, thing('comb', 'yellow'), w * 0.26, 90, { scale: 0.95, rot: 0.15 }); },
   face(c, w) { put(c, thing('brush', 'red'), w * 0.27, -84, { scale: 1.2 }); put(c, thing('pot', 'blue'), w * 0.26, 94, { scale: 0.9 }); },
   routine(c, w) { put(c, care('toothbrush', 'purple', '#FF9CC2'), w * 0.2, -120, { scale: 0.66 }); put(c, care('towel', 'pink'), w * 0.29, 112, { scale: 0.8, rot: 0.1 }); },
+  dressup: dressSign,
   pets() {}, // the dog and the cat fill the card themselves
   trains(c, w, t) { put(c, thing('engine', 'red'), w * 0.25, 120 + Math.abs(Math.sin(t * 5)) * -4, { scale: 1.25 }); },
   space: spaceSign,

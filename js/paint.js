@@ -283,7 +283,8 @@ export class Choose extends Play {
       circ(c, 0, 10, this.r, 'rgba(45,20,70,.25)'); circ(c, 0, 0, this.r, '#FFFDF6'); circ(c, 0, 0, this.r - 12, '#8FC1F2');
       c.save(); c.beginPath(); c.arc(0, 0, this.r - 12, 0, TAU); c.clip(); f.k.draw(c, { shadow: false }); c.restore();
     });
-    put(c, thing('brush', KEYS[Math.floor(this.t * 1.5) % KEYS.length]), W / 2, 220 + Math.sin(this.t * 3) * 10, { scale: 1.5, rot: Math.sin(this.t * 4) * 0.2 });
+    if (this.g.sign) at(c, W / 2, 215 + Math.sin(this.t * 3) * 10, 1.2, () => this.g.sign(c, this.t));
+    else put(c, thing('brush', KEYS[Math.floor(this.t * 1.5) % KEYS.length]), W / 2, 220 + Math.sin(this.t * 3) * 10, { scale: 1.5, rot: Math.sin(this.t * 4) * 0.2 });
   }
   hint() { return this.picked ? null : [{ x: this.faces[0].x, y: this.faces[0].y }]; }
 }
