@@ -285,8 +285,8 @@ class Party extends Scene {
   constructor(g) {
     super();
     this.g = g; this.back = new Backdrop((c, full) => { g.world.room(c, full); c.fillStyle = 'rgba(45,20,70,.28)'; c.fillRect(0, 0, full, H); });
-    const star = PETS.some((d) => d.id === g.guest); // sometimes the party is for the dog or the cat
-    this.kid = star ? app.pet({ who: g.guest, x: W / 2, y: 930, scale: 1.6, sit: false }) : app.kid({ who: g.guest, x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance'); // a patient who got better dances at the party
+    const hero = g.hero?.(), star = hero || PETS.some((d) => d.id === g.guest); // sometimes the party is for the dog, the cat, or whoever the game was about
+    this.kid = hero ?? (star ? app.pet({ who: g.guest, x: W / 2, y: 930, scale: 1.6, sit: false }) : app.kid({ who: g.guest, x: W / 2, y: 940, scale: 1.05 })); this.kid.play('dance'); // a patient who got better dances at the party
     this.pets = [app.pet({ who: 'dog', x: W / 2 - 330, y: 950, scale: 0.95, sit: false }), app.pet({ who: 'cat', x: W / 2 + 330, y: 950, scale: 0.95, sit: false, flip: true })];
     if (star) this.pets = [app.kid({ who: 'little', x: W / 2 - 380, y: 950, scale: 0.75 }), app.kid({ who: 'big', x: W / 2 + 380, y: 950, scale: 0.75 })];
     for (const q of this.pets) q.play('dance');

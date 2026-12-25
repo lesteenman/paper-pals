@@ -11,6 +11,7 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 - `js/family.js`: everyone at home: free play with picture buttons for clothes and actions. It never ends (`endless`), and its card opens it directly.
 - `js/bite.js`: the biting mouse: press teeth until it snaps shut.
 - `js/pets.js`: the pets' own world: scooping poop, catching flying pets, and helping a scared pet jump onto a train.
+- `js/unicorn.js`: the muddy unicorn: it jumps in a mud pool, then soap, rinse, blow-dry, brush, and clips in its mane. The unicorn is drawn here too.
 - `js/trains.js`: the train world, for the youngest: tapping trains on many tracks, bears on board, and the big train itself.
 - `js/spot.js`: out for a drive: tap what passes by outside the car window. `js/tally.js`: the row of shadows at the top that shows what has been found and what is left.
 - `js/games.js`: the five ways to play (Match, Follow, Maze, Rub, Pop).
