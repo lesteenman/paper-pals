@@ -14,10 +14,12 @@ import { bag, tool } from './tools.js';
 import { Care, shaveRound, teethRound, mumHairRound, kidsHairRound, ICONS } from './routine.js';
 import { bathroom } from './bathroom.js';
 import { PETS_WORLD } from './pets.js';
+import { Wash, washRound as unicornRound, unicornIcon } from './unicorn.js';
 import { trainsWorld } from './trains.js';
 import { SPACE } from './space.js';
 import { Letters, Name, Whose, lettersIcon, nameIcon } from './letters.js';
 import { FOOD_WORLD } from './food.js';
+import { DRESSUP } from './dressup.js';
 import { Family, groupPic, livingRoom } from './family.js';
 
 // ---- layout helpers
@@ -270,6 +272,7 @@ export const WORLDS = [
       paper(c, `M0,730Q${W * 0.3},660 ${W * 0.6},715T${W},700L${W},1000L0,1000Z`, '#5E8C4A', -8); paper(c, `M0,850Q${W * 0.4},790 ${W},860L${W},1000L0,1000Z`, '#4E7A3E', -8);
     },
     games: [
+      { id: 'unicorn', play: Wash, rounds: 2, icon: unicornIcon, round: unicornRound },
       { id: 'cauldrons', play: Match, count: true, fx: 'splash', spray: { kind: 'bubble', color: '#A9E34B', speed: 480, lift: 250, size: 20 }, icon: (c) => { put(c, thing('cauldron', 'purple', 2), 0, 18, { scale: 0.72 }); put(c, thing('mushroom', 'red'), -30, -62, { scale: 0.55 }); put(c, thing('mushroom', 'red'), 34, -58, { scale: 0.55 }); }, round: countGame('cauldron', ['mushroom', 'crystal', 'feather']) },
       { id: 'brew', play: Match, fx: 'splash', spray: { kind: 'bubble', color: '#A9E34B', speed: 480, lift: 250, size: 20 }, icon: (c) => { put(c, thing('cauldron', 'blue'), 0, 18, { scale: 0.72 }); put(c, thing('crystal', 'blue'), 0, -62, { scale: 0.65 }); }, round: colorGame('cauldron', ['crystal', 'mushroom', 'feather', 'drop']) },
       { id: 'potions', play: Match, icon: (c) => { silhouette(c, thing('bottle1', 'pink'), -48, 6, { scale: 0.85, alpha: 0.5 }); put(c, thing('bottle1', 'pink'), 40, 0, { scale: 0.9 }); },
@@ -353,6 +356,7 @@ export const WORLDS = [
     ],
   },
   FOOD_WORLD,
+  DRESSUP,
   PETS_WORLD,
   trainsWorld(drive),
   SPACE,

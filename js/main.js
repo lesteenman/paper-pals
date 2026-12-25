@@ -7,6 +7,7 @@ import { FAMILY, PETS, Character, Pet } from './character.js';
 import { care } from './bathroom.js';
 import { WORLDS } from './worlds.js';
 import { Choose } from './paint.js';
+import { dressSign } from './dressup.js';
 import { spaceSign } from './space.js';
 import { groupPic } from './family.js';
 import { foodSign } from './food.js';
@@ -73,6 +74,7 @@ const SIGNS = {
   hair(c, w) { put(c, thing('scissors', 'blue', 0.4), w * 0.29, -84, { scale: 0.95, rot: -0.7 }); put(c, thing('comb', 'yellow'), w * 0.26, 90, { scale: 0.95, rot: 0.15 }); },
   face(c, w) { put(c, thing('brush', 'red'), w * 0.27, -84, { scale: 1.2 }); put(c, thing('pot', 'blue'), w * 0.26, 94, { scale: 0.9 }); },
   routine(c, w) { put(c, care('toothbrush', 'purple', '#FF9CC2'), w * 0.2, -120, { scale: 0.66 }); put(c, care('towel', 'pink'), w * 0.29, 112, { scale: 0.8, rot: 0.1 }); },
+  dressup: dressSign,
   pets() {}, // the dog and the cat fill the card themselves
   trains(c, w, t) { put(c, thing('engine', 'red'), w * 0.25, 120 + Math.abs(Math.sin(t * 5)) * -4, { scale: 1.25 }); },
   space: spaceSign,
@@ -287,8 +289,8 @@ class Party extends Scene {
   constructor(g) {
     super();
     this.g = g; this.back = new Backdrop((c, full) => { g.world.room(c, full); c.fillStyle = 'rgba(45,20,70,.28)'; c.fillRect(0, 0, full, H); });
-    const star = PETS.some((d) => d.id === g.guest); // sometimes the party is for the dog or the cat
-    this.kid = star ? app.pet({ who: g.guest, x: W / 2, y: 930, scale: 1.6, sit: false }) : app.kid({ who: g.guest, x: W / 2, y: 940, scale: 1.05 }); this.kid.play('dance'); // a patient who got better dances at the party
+    const hero = g.hero?.(), star = hero || PETS.some((d) => d.id === g.guest); // sometimes the party is for the dog, the cat, or whoever the game was about
+    this.kid = hero ?? (star ? app.pet({ who: g.guest, x: W / 2, y: 930, scale: 1.6, sit: false }) : app.kid({ who: g.guest, x: W / 2, y: 940, scale: 1.05 })); this.kid.play('dance'); // a patient who got better dances at the party
     this.pets = [app.pet({ who: 'dog', x: W / 2 - 330, y: 950, scale: 0.95, sit: false }), app.pet({ who: 'cat', x: W / 2 + 330, y: 950, scale: 0.95, sit: false, flip: true })];
     if (star) this.pets = [app.kid({ who: 'little', x: W / 2 - 380, y: 950, scale: 0.75 }), app.kid({ who: 'big', x: W / 2 + 380, y: 950, scale: 0.75 })];
     for (const q of this.pets) q.play('dance');
