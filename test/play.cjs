@@ -13,7 +13,7 @@ while(q.length){id=q.shift();await load(p);const r=await p.evaluate(async({id,mo
  for(let i=0;i<60;i++)step();
  if(monkey){const f={};for(let i=0;i<1500;i++){const k=2+(Math.random()*3|0);if(f[k]&&Math.random()<.04){ev('up',f[k].x,f[k].y,k);delete f[k]}else if(!f[k]){if(Math.random()<.1){f[k]={x:140+Math.random()*(W-140),y:140+Math.random()*860};ev('down',f[k].x,f[k].y,k)}}else{f[k].x+=(Math.random()-.5)*160;f[k].y+=(Math.random()-.5)*160;ev('move',f[k].x,f[k].y,k)}step();if(!stage.scene.g||stage.scene.locked)break}for(const k in f)ev('up',f[k].x,f[k].y,k)}
  t=0;let shot=null,off=[],last=false;
- while(t<60*60){const sc=stage.scene;if(!sc.g||(sc.things&&sc.pops!==undefined))break;
+ while(t<90*60){const sc=stage.scene;if(!sc.g||(sc.things&&sc.pops!==undefined))break;
   if(!sc.over&&!sc.slide&&sc.round===sc.rounds-1)last=true;if(sc.locked||sc.over||sc.slide){if(!sc.over&&sc.round===sc.rounds-1)last=true;if(sc.over&&last&&!shot){for(let i=0;i<50;i++)step();shot=cv.toDataURL('image/jpeg',.8)}step();continue}
   const pts=sc.hint();if(!pts){step();continue}
   for(const q of pts)if(q.x<20||q.x>W-20||q.y<20||q.y>H-5)off.push([q.x|0,q.y|0]);
