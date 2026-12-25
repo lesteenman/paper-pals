@@ -1,6 +1,6 @@
 // Home, the worlds' menus, the little party after each game, and starting up.
 import { Scene, stage, W, H, EDGE, TAU, ease, rand, pick } from './core.js';
-import { sfx, audio } from './audio.js';
+import { sfx, audio, speech } from './audio.js';
 import { C, KEYS, Backdrop, paper, circ, box, fill, line, put, sprite, starPath } from './art.js';
 import { thing, shapeSticker } from './props.js';
 import { FAMILY, PETS, Character, Pet } from './character.js';
@@ -104,6 +104,25 @@ const homeBack = new Backdrop((c, w) => {
   for (let i = 0; i < 26; i++) { const x = ((i * 0.618) % 1) * w, y = 790 + ((i * 53) % 190); circ(c, x, y, 9, [C.white, C.yellow, C.pink][i % 3]); circ(c, x, y, 4, C.orange); }
 });
 
+/** The flags beside the sound button: the language of the voice. */
+const FLAG = { w: 84, h: 56, y: 944, at: { nl: 252, en: 158 } }; // `at`: how far from the right
+const flags = {
+  nl(c, w, h) { c.fillStyle = '#C8283C'; c.fillRect(-w / 2, -h / 2, w, h / 3); c.fillStyle = '#fff'; c.fillRect(-w / 2, -h / 6, w, h / 3); c.fillStyle = '#23468F'; c.fillRect(-w / 2, h / 6, w, h / 3); },
+  en(c, w, h) {
+    const x = w / 2, y = h / 2, cross = `M${-x},${-y}L${x},${y}M${x},${-y}L${-x},${y}`, plus = `M0,${-y}V${y}M${-x},0H${x}`;
+    c.fillStyle = '#23468F'; c.fillRect(-x, -y, w, h); line(c, cross, '#fff', 12); line(c, cross, '#C8283C', 4); line(c, plus, '#fff', 19); line(c, plus, '#C8283C', 11);
+  },
+};
+function drawFlag(c, lang) {
+  const { w, h } = FLAG, on = speech.lang === lang;
+  c.save(); c.translate(W - FLAG.at[lang], FLAG.y);
+  if (on) box(c, -w / 2 - 7, -h / 2 - 7, w + 14, h + 14, 17, C.ink); else c.scale(0.8, 0.8);
+  box(c, -w / 2 - 3, -h / 2 - 3, w + 6, h + 6, 13, '#fff');
+  c.save(); if (!on) c.globalAlpha *= 0.45; c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, 10); c.clip(); flags[lang](c, w, h); c.restore();
+  if (speech.missing(lang)) { line(c, 'M-34,20L34,-20', '#fff', 15); line(c, 'M-34,20L34,-20', C.ink, 7); } // this tablet has no voice for it
+  c.restore();
+}
+
 /** Big cards, each a little scene from its world: three beside each other, or two rows that slide. */
 class Home extends Scene {
   constructor() {
@@ -169,6 +188,8 @@ class Home extends Scene {
   }
   down(p) {
     if (Math.hypot(p.x - (W - 50), p.y - 944) < 62) { audio.toggle(); sfx.tap(); return; }
+    const lang = Math.abs(p.y - FLAG.y) < 50 && Object.keys(FLAG.at).find((l) => Math.abs(p.x - W + FLAG.at[l]) < 47);
+    if (lang) { sfx.tap(); speech.choose(lang); return; }
     if (update.on && p.x < 170 && p.y > 910) { update.now(); return; } // for grown-ups: look for a new version now
     const dir = this.row.arrow(p, 455); if (dir) { sfx.whoosh(); this.row.page(dir); return; }
     this.row.down(p);
@@ -207,6 +228,7 @@ class Home extends Scene {
       c.fillStyle = 'rgba(45,20,70,.5)'; c.font = '22px sans-serif'; c.textBaseline = 'middle'; c.fillText(update.label, 24, 952);
       if (update.next || update.checking) { c.beginPath(); c.arc(8, 951, 8, this.t * 5, this.t * 5 + (update.next ? TAU : TAU * 0.7)); c.strokeStyle = update.next ? C.green : 'rgba(45,20,70,.5)'; c.lineWidth = 4; c.stroke(); }
     }
+    for (const l in FLAG.at) drawFlag(c, l);
     c.save(); c.translate(W - 50, 944); circ(c, 0, 0, 46, 'rgba(255,255,255,.8)'); fill(c, 'M-22,-9h13l16,-14v46l-16,-14h-13Z', C.ink); line(c, audio.muted ? 'M14,-9L28,9M28,-9L14,9' : 'M15,-10Q22,0 15,10M22,-17Q34,0 22,17', C.ink, 5); c.restore();
   }
 }

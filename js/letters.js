@@ -4,7 +4,7 @@ import { W, TAU, Track, clamp, dist, lerp, shuffle, ease } from './core.js';
 import { C, shade, fill, line, circ, box, put } from './art.js';
 import { Follow, Play } from './games.js';
 import { sfx, sayWord } from './audio.js';
-import { WORDS, picture } from './words.js';
+import { wordFor, picture } from './words.js';
 import { Ship, SPACE } from './space.js';
 
 /** The name game: who is who, in the order of the first screen. */
@@ -117,7 +117,7 @@ export class Letters extends Write {
     this.write(ch, { x: W / 2 + 10, y: tall ? 800 : tail ? 540 : 690, s, kid: this.app.kid({ x: 125, y: 965, scale: 0.66, host: true }) });
   }
   /** The picture hops and its word is spoken. */
-  show() { sayWord(WORDS[this.ch][0]); this.pic.hop = 0; this.tween(this.pic, { hop: 1 }, 0.9, ease.lin, () => { this.pic.hop = 0; }); this.burst(this.pic.x, this.pic.y, 12, { kind: 'star', color: [C.yellow, '#fff'], speed: 380, size: 15 }); }
+  show() { sayWord(wordFor(this.ch)); this.pic.hop = 0; this.tween(this.pic, { hop: 1 }, 0.9, ease.lin, () => { this.pic.hop = 0; }); this.burst(this.pic.x, this.pic.y, 12, { kind: 'star', color: [C.yellow, '#fff'], speed: 380, size: 15 }); }
   down(p) { if (dist(p.x, p.y, this.pic.x, this.pic.y) < 115) { sfx.boing(); this.show(); } else super.down(p); }
   draw(c) {
     super.draw(c);
