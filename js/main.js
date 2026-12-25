@@ -9,6 +9,7 @@ import { WORLDS } from './worlds.js';
 import { Choose } from './paint.js';
 import { spaceSign } from './space.js';
 import { groupPic } from './family.js';
+import { foodSign } from './food.js';
 import { Slider } from './slide.js';
 import { update } from './update.js';
 
@@ -75,6 +76,7 @@ const SIGNS = {
   pets() {}, // the dog and the cat fill the card themselves
   trains(c, w, t) { put(c, thing('engine', 'red'), w * 0.25, 120 + Math.abs(Math.sin(t * 5)) * -4, { scale: 1.25 }); },
   space: spaceSign,
+  food: foodSign,
   craft(c, w, t) {
     put(c, shapeSticker('house', t % 3.1 < 0.13), w * 0.27, 96, { scale: 0.36, rot: Math.sin(t * 2) * 0.04 });
     put(c, thing('scissors', 'red', 0.4), w * 0.28, -96, { scale: 1, rot: -0.6 });
