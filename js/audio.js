@@ -93,20 +93,45 @@ export const sfx = {
   toot: () => { tone(523, { dur: 0.3, vol: 0.12, type: 'triangle' }); tone(659, { dur: 0.3, vol: 0.12, type: 'triangle' }); },
 };
 
-/** Counts out loud in the tablet's own language, where the browser has a voice for it. */
-export function sayNumber(n) {
-  const s = globalThis.speechSynthesis;
-  if (audio.muted || !s) return;
-  try {
-    const u = new SpeechSynthesisUtterance(String(n));
-    u.lang = navigator.language || 'en'; u.rate = 1.05; u.pitch = 1.35;
-    s.speak(u);
-  } catch { /* counting is a bonus */ }
-}
-/** Says a Dutch word, but only with a Dutch voice: any other would teach it wrong. */
-export function sayWord(word) {
-  const s = globalThis.speechSynthesis, v = s?.getVoices().find((q) => /^nl\b|^nl_/i.test(q.lang));
-  if (audio.muted || !v) return;
-  try { const u = new SpeechSynthesisUtterance(word); u.voice = v; u.lang = v.lang; u.rate = 0.85; u.pitch = 1.2; s.cancel(); s.speak(u); } catch { /* the picture says it too */ }
-}
-try { globalThis.speechSynthesis?.getVoices(); } catch { /* asking early makes the browser load its voices */ }
+/**
+ * The voice speaks Dutch or English, as chosen on the home screen, whatever language the tablet is in.
+ * Without a voice for the chosen language it stays silent: another one would teach it wrong.
+ */
+const REGION = { nl: 'nl-NL', en: 'en-GB' }, NAME = { nl: 'Nederlands', en: 'English' };
+const tag = (v) => v.lang.replace('_', '-');
+export const speech = {
+  lang: (() => { try { return localStorage.getItem('voice') === 'en' ? 'en' : 'nl'; } catch { return 'nl'; } })(),
+  voices: [],
+  load() { try { this.voices = globalThis.speechSynthesis?.getVoices() ?? []; } catch { /* no voices, then */ } },
+  /** The best voice for a language: the tablet's own choice first, then its region, then ours. */
+  voice(lang) {
+    const score = (v) => (v.default ? 4 : 0) + (tag(v) === globalThis.navigator?.language ? 2 : 0) + (tag(v) === REGION[lang] ? 1 : 0);
+    return this.voices.filter((v) => tag(v).slice(0, 2).toLowerCase() === lang).sort((a, b) => score(b) - score(a))[0];
+  },
+  /** Is this language surely missing? Before the browser has loaded its list we can't know. */
+  missing(lang) { return this.voices.length > 0 && !this.voice(lang); },
+  choose(lang) {
+    this.lang = lang;
+    try { localStorage.setItem('voice', lang); } catch { /* not remembered, that's fine */ }
+    sayWord(NAME[lang]);
+  },
+  say(text, { rate, pitch, now = false }) {
+    const s = globalThis.speechSynthesis;
+    if (audio.muted || !s) return;
+    if (!this.voices.length) this.load();
+    if (now) s.cancel();
+    if (this.missing(this.lang)) return;
+    try {
+      const u = new SpeechSynthesisUtterance(text), v = this.voice(this.lang);
+      if (v) u.voice = v;
+      u.lang = v?.lang ?? REGION[this.lang]; u.rate = rate; u.pitch = pitch;
+      s.speak(u);
+    } catch { /* the picture says it too */ }
+  },
+};
+/** Counts out loud. */
+export const sayNumber = (n) => speech.say(String(n), { rate: 1.05, pitch: 1.35 });
+/** Says a word, instead of whatever was being said. It has to be in the chosen language. */
+export const sayWord = (word) => speech.say(word, { rate: 0.85, pitch: 1.2, now: true });
+speech.load(); // asking early makes the browser load its voices
+if (globalThis.speechSynthesis) speechSynthesis.onvoiceschanged = () => speech.load();

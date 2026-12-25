@@ -1,13 +1,14 @@
-// A picture for every letter, from Dutch words that a child of four knows. The word starts with the letter's own
+// A picture for every letter, from Dutch or English words that a child of four knows. The word starts with the letter's own
 // sound: appel, not aap; emmer, not eend. c, q, x and y have no such words, so they get the nearest thing there is.
 // Each picture is drawn around 0,0, about 180 across.
 import { C, shade, fill, line, circ, oval, box, starPath, face, sprite } from './art.js';
 import { drawThing, SHAPES } from './props.js';
 import { TAU } from './core.js';
+import { speech } from './audio.js';
 
 const shape = (c, name, col, s = 0.34) => { c.save(); c.scale(s, s); fill(c, SHAPES[name], col); c.restore(); };
 
-export const WORDS = {
+const DUTCH = {
   a: ['appel', (c) => { fill(c, 'M0,-42C-34,-66 -84,-44 -80,12C-76,66 -34,88 0,72C34,88 76,66 80,12C84,-44 34,-66 0,-42Z', C.red); line(c, 'M0,-42Q2,-70 14,-84', C.brown, 11); fill(c, 'M10,-62Q32,-94 66,-80Q50,-50 10,-62Z', C.green); line(c, 'M-56,-6Q-54,-28 -36,-34', 'rgba(255,255,255,.6)', 10); }],
   b: ['beer', (c) => { c.scale(1.15, 1.15); drawThing(c, 'bear', C.brown); }],
   c: ['cadeau', (c) => { box(c, -70, -22, 140, 104, 10, C.purple); box(c, -80, -46, 160, 38, 10, shade(C.purple, 0.2)); box(c, -14, -46, 28, 128, 0, C.yellow); fill(c, 'M0,-46C-20,-92 -66,-92 -58,-62C-54,-46 -20,-44 0,-46C20,-44 54,-46 58,-62C66,-92 20,-92 0,-46Z', C.yellow); fill(c, 'M-12,-52C-24,-74 -46,-76 -44,-63C-40,-54 -24,-52 -12,-52ZM12,-52C24,-74 46,-76 44,-63C40,-54 24,-52 12,-52Z', shade(C.yellow, -0.25)); }],
@@ -35,4 +36,52 @@ export const WORDS = {
   y: ['yoghurt', (c) => { line(c, 'M28,-40L62,-92', '#A9B4C8', 11); fill(c, 'M-58,-36L58,-36L42,74Q40,84 28,84L-28,84Q-40,84 -42,74Z', '#F4F1FA'); fill(c, 'M-54,-8L54,-8L45,50L-45,50Z', C.pink); oval(c, 0, -36, 62, 17, '#D5CBE2'); oval(c, 0, -37, 52, 12, '#fff'); fill(c, 'M0,40C-22,28 -22,4 -8,4Q0,4 0,8Q0,4 8,4C22,4 22,28 0,40Z', C.red); fill(c, 'M-10,6L0,-4L10,6L0,11Z', C.green); }],
   z: ['zon', (c) => { for (let i = 0; i < 10; i++) { c.save(); c.rotate((i / 10) * TAU); fill(c, 'M-15,-58L0,-92L15,-58Z', C.orange); c.restore(); } circ(c, 0, 0, 58, C.yellow); face(c, 0, -8, 1.05); }],
 };
-export const picture = (ch) => sprite('word|' + ch, 240, WORDS[ch][1], { edge: 9 });
+/** In English most letters keep their picture; the others borrow one from another letter, or have their own. */
+const same = (word, ch) => [word, DUTCH[ch][1]];
+const ENGLISH = {
+  a: same('apple', 'a'), b: same('bear', 'b'), c: same('cloud', 'w'), d: same('dinosaur', 'd'), e: same('elephant', 'o'), f: same('fish', 'v'),
+  g: same('guitar', 'g'), h: same('house', 'h'), j: same('jacket', 'j'), l: same('lamp', 'l'), m: same('moon', 'm'), n: same('nest', 'n'),
+  o: same('octopus', 'i'), p: same('pear', 'p'), q: same('quad', 'q'), r: same('rocket', 'r'), s: same('sock', 's'), t: same('train', 't'),
+  x: same('xylophone', 'x'), y: same('yoghurt', 'y'),
+  i: ['igloo', (c) => {
+    const ice = '#CDE9F7', gap = '#8FBEDA';
+    fill(c, 'M-88,62C-88,-88 72,-88 72,62Z', ice);
+    line(c, 'M-81,18H65M-62,-24H46M-34,-24V18M14,-24V18M-56,18V62M-10,-50V-24', gap, 6);
+    fill(c, 'M12,62V32C12,-10 92,-10 92,32V62Z', ice); line(c, 'M12,62V32C12,-10 92,-10 92,32V62', gap, 6);
+    fill(c, 'M30,62V36C30,12 74,12 74,36V62Z', '#3E5F82');
+  }],
+  k: ['kite', (c) => {
+    line(c, 'M-22,46C-50,58 -24,76 -52,86S-84,72 -92,90', C.ink, 5);
+    c.translate(14, -16); c.rotate(0.45);
+    fill(c, 'M0,-78L-54,-14L0,-14Z', C.red); fill(c, 'M0,-78L54,-14L0,-14Z', C.yellow); fill(c, 'M-54,-14L0,76L0,-14Z', C.blue); fill(c, 'M54,-14L0,76L0,-14Z', C.green);
+  }],
+  u: ['umbrella', (c) => {
+    line(c, 'M0,-76V62C0,92 40,92 40,64', C.brown, 11);
+    fill(c, 'M-90,8C-86,-90 86,-90 90,8Q60,-14 30,8Q0,-14 -30,8Q-60,-14 -90,8Z', C.pink);
+    fill(c, 'M-30,8C-28,-40 -12,-64 0,-66C12,-64 28,-40 30,8Q0,-14 -30,8Z', C.purple);
+  }],
+  v: ['van', (c) => {
+    fill(c, 'M-92,46V-40Q-92,-58 -74,-58H36Q50,-58 58,-44L76,-8Q92,-4 92,12V46Z', C.blue); box(c, -92, 14, 184, 12, 0, '#FFFDF6');
+    fill(c, 'M22,-40H34Q42,-40 46,-32L58,-8H22Z', '#DDF3FB'); box(c, -74, -40, 38, 32, 6, '#DDF3FB'); box(c, -26, -40, 38, 32, 6, '#DDF3FB');
+    circ(c, 84, 14, 8, C.yellow);
+    for (const x of [-50, 50]) { circ(c, x, 48, 25, C.ink); circ(c, x, 48, 11, '#D9DDE8'); }
+  }],
+  w: ['worm', (c) => {
+    const d = 'M-78,56C-62,-10 -34,-10 -22,30S24,70 34,14V-30';
+    line(c, d, C.pink, 42); line(c, 'M-76,32L-50,46M-38,-10L-30,26M2,34L-6,66M16,18L52,22', shade(C.pink, -0.2), 6);
+    circ(c, 36, -44, 34, C.pink); face(c, 36, -44, 0.62);
+  }],
+  z: ['zebra', (c) => {
+    const w = '#FFFDF6';
+    for (const x of [-56, -32, 14, 36]) { box(c, x, 20, 17, 68, 5, w); box(c, x, 76, 17, 13, 4, C.ink); box(c, x, 48, 17, 9, 0, C.ink); }
+    line(c, 'M-62,-8Q-90,4 -84,36', C.ink, 9);
+    line(c, 'M28,-16L42,-76', C.ink, 48); // the mane, behind the neck
+    fill(c, 'M-66,34C-76,-34 -30,-30 8,-26L30,-70C34,-92 58,-92 66,-78L92,-50C98,-34 82,-26 70,-32L56,-38L56,22Q54,40 34,40H-44Q-64,42 -66,34Z', w);
+    line(c, 'M-44,-22Q-36,4 -44,34M-20,-24Q-12,6 -20,36M4,-22Q12,8 4,36M20,-44L46,-30M12,-22L52,-8M30,16L54,12', C.ink, 9);
+    fill(c, 'M38,-78L34,-104L54,-86Z', w); circ(c, 60, -62, 6, C.ink); fill(c, 'M80,-60L92,-50C98,-34 82,-26 70,-32Z', C.ink);
+  }],
+};
+const WORDS = { nl: DUTCH, en: ENGLISH };
+/** The word for a letter, in the language of the voice. */
+export const wordFor = (ch) => WORDS[speech.lang][ch][0];
+export const picture = (ch) => sprite(`word|${speech.lang}|${ch}`, 240, WORDS[speech.lang][ch][1], { edge: 9 });
