@@ -5,32 +5,68 @@ import { SHAPES } from './props.js';
 
 export const at = (c, x, y, s, fn, rot = 0) => { c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(s, s); fn(c); c.restore(); };
 
-// ---- rooms
-const checks = (c, w, y, h, s, a, b) => { c.fillStyle = a; c.fillRect(0, y, w, h); c.fillStyle = b; for (let j = 0; j * s < h; j++) for (let x = (j % 2) * s; x < w; x += s * 2) c.fillRect(x, y + j * s, s, Math.min(s, h - j * s)); };
-export function kitchen(c, w) {
-  c.fillStyle = '#FFE3B0'; c.fillRect(0, 0, w, H);
-  c.fillStyle = '#FBD795'; for (let x = 0; x < w; x += 140) c.fillRect(x, 0, 70, 700);
-  const wx = w * 0.42, ww = w * 0.17; // window
-  box(c, wx - 14, 82, ww + 28, 268, 20, 'rgba(45,20,70,.15)'); box(c, wx - 14, 74, ww + 28, 268, 20, '#FFF9EF'); box(c, wx, 88, ww, 240, 10, '#BFE6F5');
-  c.save(); c.beginPath(); c.rect(wx, 88, ww, 240); c.clip(); at(c, wx + ww * 0.6, 170, 0.32, () => fill(c, SHAPES.cloud, '#fff')); paper(c, `M${wx},300Q${wx + ww / 2},240 ${wx + ww},290V340H${wx}Z`, '#A5D67C'); c.restore();
-  for (const [x, k] of [[w * 0.08, 0], [w * 0.7, 1]]) { // shelves
-    const l = w * 0.23; paper(c, `M${x},300h${l}v22h-${l}Z`, '#B9774A');
-    const n = 4; for (let i = 0; i < n; i++) {
-      const q = x + ((i + 0.5) * l) / n, col = [C.red, C.green, C.blue, C.orange, C.pink][(i + k * 2) % 5];
-      if ((i + k) % 2) { box(c, q - 26, 226, 52, 74, 10, '#D5ECF4'); box(c, q - 26, 252, 52, 48, 10, col); box(c, q - 28, 214, 56, 18, 6, '#B9774A'); } else { circ(c, q, 262, 38, '#FFF9EF'); circ(c, q, 262, 25, shade(col, 0.45)); }
-    }
-  }
-  checks(c, w, 520, 130, 65, '#FFF6E4', '#F3A48A');
-  paper(c, `M0,650H${w}V690H0Z`, '#B9774A', 10); // worktop and cupboards
-  c.fillStyle = '#5FB3A6'; c.fillRect(0, 690, w, 150);
-  for (let x = 30; x < w; x += 230) { box(c, x, 704, 200, 122, 10, '#78C6B8'); box(c, x + 82, 720, 36, 10, 5, '#FFF9EF'); }
-  checks(c, w, 840, 160, 80, '#E9C79B', '#DDB585');
+// ---- rooms: the family's own kitchen, with nothing on it that says whose it is
+const CREAM = '#F3E7CE', EDGE = '#D8C7A6', PANEL = '#FFFCF3', STEEL = '#C3CAD2', GRIP = '#8D949C';
+/** Speckled stone: n specks, always in the same places. */
+function stone(c, w, y, h, n, size) {
+  c.fillStyle = '#CFC6B4'; c.fillRect(0, y, w, h);
+  const cols = ['#F4EFE3', '#8F8576', '#E9DFC9', '#A8794F', '#FBF8F0', '#6F675D', '#D9B98C'];
+  for (let i = 0; i < n; i++) { const x = fixed(i) * w, q = y + fixed(i + 0.37) * h, r = size * (0.5 + ((i * 7) % 10) / 9); oval(c, x, q, r, r * 0.7, cols[i % 7], fixed(i + 0.7) * TAU); }
 }
-/** The table top, seen from above, where the cooking happens. */
+const grip = (c, x, y, h = 62) => line(c, `M${x},${y}q9,${h / 2} 0,${h}`, GRIP, 8);
+/** A cupboard door: a cream frame with a white panel, or with glass. side: where the grip is, low or high up. */
+function door(c, x, y, w, h, side, gripY, glass) {
+  box(c, x + 2, y + 2, w - 4, h - 4, 5, EDGE); box(c, x + 3, y + 2, w - 7, h - 7, 5, CREAM);
+  const m = Math.min(30, w * 0.17); box(c, x + m - 3, y + m - 3, w - m * 2 + 5, h - m * 2 + 5, 3, EDGE); box(c, x + m, y + m, w - m * 2, h - m * 2, 3, glass ? '#8FA0A6' : PANEL);
+  if (glass) {
+    const l = x + m, k = w - m * 2, t = y + m, b = h - m * 2;
+    for (const [q, tall] of [[t + b * 0.52, 44], [t + b, 48]]) { for (let i = 0; i < 4; i++) { const a = l + ((i + 0.5) * k) / 4; if ((i + glass) % 4 === 1) for (let j = 0; j < 3; j++) box(c, a - 14, q - 10 - j * 9, 28, 7, 3, '#E2B98A'); else box(c, a - 9, q - tall + (i % 2) * 12, 18, tall - (i % 2) * 12, 4, 'rgba(255,255,255,.42)'); } c.fillStyle = 'rgba(225,240,240,.7)'; c.fillRect(l, q - 3, k, 4); }
+    c.save(); c.beginPath(); c.rect(l, t, k, b); c.clip(); line(c, `M${l},${t + b * 0.7}L${l + k * 0.7},${t - 10}`, 'rgba(255,255,255,.2)', 26); c.restore();
+  }
+  if (side) grip(c, side < 0 ? x + m / 2 : x + w - m / 2, gripY);
+}
+const metro = (c, w, y, h) => { c.fillStyle = '#8A857E'; c.fillRect(0, y, w, h); for (let r = 0; r * 40 < h; r++) for (let x = r % 2 ? -52 : 0; x < w; x += 104) { box(c, x + 2, y + r * 40 + 2, 100, Math.min(36, h - r * 40 - 2), 2, '#FAFAF7'); box(c, x + 8, y + r * 40 + 6, 60, 4, 2, '#fff'); } };
+/** Spoons and whisks in a black holder on the wall. */
+function spoons(c, x, y) {
+  for (const [a, b, col] of [[-26, -84, '#7A4226'], [-6, -104, '#5E2F1B'], [18, -92, '#8D5230']]) { line(c, `M${x + a * 0.4},${y}L${x + a},${y + b}`, col, 9); oval(c, x + a, y + b, 14, 21, col, a / 90); }
+  line(c, `M${x + 22},${y}L${x + 38},${y - 62}`, STEEL, 6); for (const q of [-9, 0, 9]) line(c, `M${x + 38},${y - 58}q${q - 2},-24 4,-44`, STEEL, 3);
+  fill(c, `M${x - 33},${y - 18}h68l-8,88h-52Z`, '#2F2D33');
+}
+const mixer = (c, x, y, s) => at(c, x, y, s, () => { // the stand mixer, its head tipped up
+  box(c, -86, -20, 176, 22, 10, '#8E98A3'); fill(c, 'M34,-14L20,-104Q14,-128 40,-134L74,-130Q88,-60 84,-14Z', '#A3ADB8');
+  at(c, 44, -128, 1, () => { box(c, -104, -46, 150, 64, 30, '#B4BDC7'); box(c, -92, -38, 110, 12, 6, '#D9DFE5'); circ(c, -86, -14, 17, '#7E8893'); line(c, 'M-86,2V22', '#7E8893', 9); }, 0.62);
+  line(c, 'M-46,-92q-22,-34 0,-46M-30,-92q22,-34 0,-46M-38,-92v-46', '#8E98A3', 4); fill(c, 'M-94,-92H16Q12,-34 -14,-20H-64Q-90,-34 -94,-92Z', '#D3DAE1'); box(c, -98, -98, 118, 12, 6, '#EEF2F5'); line(c, 'M-76,-74Q-72,-46 -58,-34', '#fff', 7);
+});
+const fryer = (c, x, y) => { box(c, x - 84, y - 118, 168, 118, 16, '#2F2D33'); box(c, x - 78, y - 102, 156, 38, 6, STEEL); for (const q of [-40, 40]) { box(c, x + q - 34, y - 58, 68, 50, 8, '#AEB6BF'); box(c, x + q - 9, y - 52, 18, 38, 9, '#EEF2F5'); } };
+const dome = (c, x, y) => { box(c, x - 100, y - 14, 200, 14, 4, '#C08A55'); fill(c, `M${x - 86},${y - 14}Q${x - 78},${y - 96} ${x},${y - 104}Q${x + 78},${y - 96} ${x + 86},${y - 14}Z`, 'rgba(236,240,240,.8)'); line(c, `M${x - 86},${y - 14}Q${x - 78},${y - 96} ${x},${y - 104}Q${x + 78},${y - 96} ${x + 86},${y - 14}M${x},${y - 104}v-12M${x},${y - 104}Q${x - 34},${y - 70} ${x - 40},${y - 14}M${x},${y - 104}Q${x + 34},${y - 70} ${x + 40},${y - 14}`, '#B9B9B4', 4); };
+export function kitchen(c, w) {
+  c.fillStyle = '#EFEBE6'; c.fillRect(0, 0, w, H);
+  metro(c, w, 380, 224);
+  // cupboards on the wall: closed, two with glass and little drawers under them, closed
+  const l = w * 0.13, u = w * 0.74, d = u / 4, top = 64, low = 372;
+  box(c, l - 8, low + 2, u + 16, 24, 4, 'rgba(45,20,70,.16)'); c.fillStyle = CREAM; c.fillRect(l, top, u, low - top);
+  door(c, l, top, d, low - top, 1, low - 96); door(c, l + d * 3, top, d, low - top, -1, low - 96);
+  door(c, l + d, top, d, 238, 1, top + 148, 1); door(c, l + d * 2, top, d, 238, -1, top + 148, 2);
+  for (let i = 0; i < 6; i++) { const q = l + d + (i * d) / 3; box(c, q + 2, 304, d / 3 - 4, 64, 4, EDGE); box(c, q + 3, 304, d / 3 - 7, 61, 4, CREAM); circ(c, q + d / 6, 336, 7, '#6F7276'); circ(c, q + d / 6 - 2, 334, 2.5, '#D5D9DD'); }
+  box(c, l - 14, 34, u + 28, 32, 5, EDGE); box(c, l - 14, 32, u + 28, 27, 5, CREAM); box(c, l - 6, 370, u + 12, 18, 4, EDGE); box(c, l - 6, 368, u + 12, 15, 4, CREAM);
+  fill(c, `M0,0H${w * 0.075}V250L${w * 0.1},300V336H0Z`, '#F7F4EF'); box(c, -10, 300, w * 0.1 + 10, 36, 3, CREAM); // the cooker hood
+  // a painting by one of the children
+  const px = w * 0.94; line(c, `M${px},130v40`, '#7BC043', 9); c.save(); c.translate(px, 228); c.rotate(0.04); box(c, -46, -56, 92, 116, 3, 'rgba(45,20,70,.15)'); box(c, -46, -60, 92, 116, 3, '#FFF6DF'); for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 6 + i * 1.7; oval(c, Math.cos(a) * r, Math.sin(a) * r, 15, 7, [C.pink, C.purple, '#E58BD0'][i % 3], a); } c.restore();
+  stone(c, w, 604, 44, Math.round(w * 0.55), 4.5); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0, 604, w, 5); c.fillStyle = 'rgba(45,20,70,.2)'; c.fillRect(0, 644, w, 6);
+  spoons(c, w * 0.045, 470); spoons(c, w * 0.098, 492);
+  fryer(c, w * 0.17, 604); box(c, w * 0.262 - 19, 506, 38, 98, 8, '#D9D3C8'); box(c, w * 0.262 - 16, 508, 27, 94, 6, '#FFFEFA'); line(c, `M${w * 0.262},506v-20`, GRIP, 8);
+  dome(c, w * 0.7, 604); mixer(c, w * 0.87, 604, 1.02);
+  // cupboards below, and drawers on the left
+  c.fillStyle = CREAM; c.fillRect(0, 650, w, 230); const e = w * 0.16, f = (w - e) / 4;
+  for (const [y, h] of [[650, 66], [716, 82], [798, 82]]) { box(c, 2, y + 2, e - 4, h - 4, 4, EDGE); box(c, 3, y + 2, e - 7, h - 7, 4, CREAM); line(c, `M${e / 2 - 34},${y + 28}q34,9 68,0`, GRIP, 8); }
+  for (let i = 0; i < 4; i++) door(c, e + i * f, 650, f, 230, i === 2 ? -1 : i === 3 ? -1 : 1, 672);
+  c.fillStyle = EDGE; c.fillRect(0, 880, w, 26);
+  c.fillStyle = '#D9A67E'; c.fillRect(0, 906, w, 94); for (let r = 0; r < 2; r++) for (let x = r ? -70 : 0; x < w; x += 140) box(c, x + 3, 909 + r * 48, 134, 43, 4, (x / 70 + r) % 3 ? '#E8BC95' : '#E3B188');
+}
+/** The same speckled worktop from above, where the cooking happens. */
 export function worktop(c, w) {
-  c.fillStyle = '#C98F5C'; c.fillRect(0, 0, w, H);
-  for (let y = 0, i = 0; y < H; y += 125, i++) { c.fillStyle = i % 2 ? '#C48955' : '#CE9764'; c.fillRect(0, y, w, 121); for (let j = 0; j < 4; j++) line(c, `M${((i * 311 + j * 470) % w) - 60},${y + 30 + j * 20}q70,-8 150,2`, 'rgba(120,70,30,.16)', 5); }
-  c.globalAlpha = 0.5; for (let i = 0; i < 60; i++) { const a = i * 2.4, r = 330 + ((i * 47) % 130); circ(c, w / 2 + Math.cos(a) * r, 540 + Math.sin(a) * r * 0.86, 2 + (i % 4) * 1.7, '#FFF6E4'); } c.globalAlpha = 1; // spilt flour
+  stone(c, w, 0, H, Math.round(w * 1.9), 6.5);
+  c.fillStyle = 'rgba(210,199,180,.55)'; c.fillRect(0, 0, w, H); // calmer, so the food stands out
 }
 /** The laid table in front of everyone. */
 export const TABLE_Y = 640;
@@ -164,10 +200,10 @@ export const putTop = (c, o, loose) => { if (loose) put(c, bit(o.id), o.x, o.y, 
 export const OVEN = { w: 640, h: 700, win: { x: 0, y: 66, w: 500, h: 380 } };
 export function oven(c, hot, t) {
   const { w, h, win } = OVEN, l = -w / 2, top = -h / 2;
-  box(c, l, top + 16, w, h, 40, 'rgba(45,20,70,.22)'); box(c, l, top, w, h, 40, '#E8604C'); box(c, l + 22, top + 22, w - 44, 108, 24, '#FFF3DE');
+  box(c, l, top + 16, w, h, 40, 'rgba(45,20,70,.22)'); box(c, l, top, w, h, 40, '#AEB6BF'); box(c, l + 22, top + 22, w - 44, 108, 24, '#EEF2F5');
   for (let i = 0; i < 4; i++) at(c, -200 + i * 90 + (i > 1 ? 130 : 0), top + 76, 1, () => { circ(c, 0, 0, 30, C.ink); line(c, 'M0,-4V-22', '#fff', 7); }, hot * (1 + i * 0.3));
   circ(c, 0, top + 76, 30, hot ? '#FFC93C' : '#D9CBB4');
-  box(c, win.x - win.w / 2 - 24, win.y - win.h / 2 - 24, win.w + 48, win.h + 48, 34, '#C94835');
+  box(c, win.x - win.w / 2 - 24, win.y - win.h / 2 - 24, win.w + 48, win.h + 48, 34, '#7E8893');
   box(c, win.x - win.w / 2, win.y - win.h / 2, win.w, win.h, 22, '#4A2F3E');
   if (hot) { c.globalAlpha = hot * (0.75 + Math.sin(t * 5) * 0.12); box(c, win.x - win.w / 2, win.y - win.h / 2, win.w, win.h, 22, '#F58A2C'); c.globalAlpha = 1; }
   for (let i = 0; i < 5; i++) line(c, `M${win.x - win.w / 2 + 14},${win.y - 60 + i * 52}h${win.w - 28}`, 'rgba(255,255,255,.22)', 6);
@@ -175,7 +211,7 @@ export function oven(c, hot, t) {
 /** The glass goes in front of what is inside. The door lies open below it. */
 export function ovenDoor(c, open) {
   const { win } = OVEN, x = win.x - win.w / 2 - 24, y = win.y - win.h / 2 - 24, w = win.w + 48, h = win.h + 48;
-  if (open > 0.02) { const d = 96 * open; fill(c, new Path2D(`M${x},${y + h - 8}H${x + w}L${x + w + 34 * open},${y + h + d}H${x - 34 * open}Z`), '#A93A2A'); return; }
+  if (open > 0.02) { const d = 96 * open; fill(c, new Path2D(`M${x},${y + h - 8}H${x + w}L${x + w + 34 * open},${y + h + d}H${x - 34 * open}Z`), '#69737E'); return; }
   line(c, `M${win.x - 200},${win.y + 130}L${win.x - 40},${win.y - 150}M${win.x - 130},${win.y + 150}L${win.x + 40},${win.y - 150}`, 'rgba(255,255,255,.16)', 34);
   box(c, win.x - 150, y - 6, 300, 24, 12, '#FFF3DE');
 }
