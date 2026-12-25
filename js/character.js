@@ -300,7 +300,7 @@ const SUITS = {
   pyjamas: { top: '#7fb0e0', legs: '#7fb0e0', shoes: '#f5a9c0' }, hero: { top: '#e2413c', legs: '#2f5fbf', shoes: '#ffc93c' },
   pirate: { top: '#fbf4e6', legs: '#5b4a7a', shoes: '#33262a' }, royal: { top: '#fdf3dc', legs: '#7a3f9d', shoes: '#ffc93c' },
 };
-const wears = (k, outfit) => { const suit = SUITS[outfit]; if (suit) return { doc: false, hd: false, wear: outfit, top: suit.top, legs: suit.legs }; const doc = outfit === 'doctor', hd = outfit === 'hair', wear = doc || hd ? 'tee' : k.wear; return { doc, hd, wear, top: doc ? '#7fd0dc' : k.top, legs: wear === 'dress' ? k.skin : k.bottom }; };
+const wears = (k, outfit) => { const suit = SUITS[outfit]; if (suit) return { doc: false, hd: false, wear: outfit, top: suit.top, legs: suit.legs }; const doc = outfit === 'doctor', hd = outfit === 'hair', wear = doc || hd ? 'tee' : k.wear; return { doc, hd, wear, top: doc ? '#7fd0dc' : k.top, legs: wear === 'dress' || wear === 'bare' ? k.skin : k.bottom }; };
 const LONG = { hoodie: 1, sweater: 1, pyjamas: 1, hero: 1, pirate: 1, royal: 1 };
 const heart = (x, y, r, a = 0) => { const p = new Path2D(), m = new DOMMatrix().translate(x, y).rotate(a).scale(r); p.addPath(new Path2D('M 0 .95 C -1.5 -.1 -1 -1.05 -.42 -1 C -.16 -.98 0 -.78 0 -.6 C 0 -.78 .16 -.98 .42 -1 C 1 -1.05 1.5 -.1 0 .95 Z'), m); return p; };
 const FLOWERS = [['#5f86c9', '#e8dccb'], ['#93aede', '#e8dccb'], ['#eaded0', '#c9507f']];
@@ -316,7 +316,10 @@ function legArt(pen, k, outfit, d, lift, cx) {
     if (!pen.sil) for (const [x, y] of k.socks === 'dots' ? [[-.34, .2], [-.05, -.02], [.3, .12], [.08, .34], [-.2, -.24], [.26, -.22]] : [[-.26, .1], [.3, .22]]) if (k.socks === 'dots') pen.fill(oval(fx + x * w, fy + y * w, 1.1), '#8f93ad', { flat: 1 }); else { for (let i = 0; i < 4; i++) pen.fill(oval(fx + x * w + Math.cos(i * 1.57 + .5) * 2.3, fy + y * w + Math.sin(i * 1.57 + .5) * 2.3, 1.7), '#5a2f55', { flat: 1 }); pen.fill(oval(fx + x * w, fy + y * w, 1), '#e58a4a', { flat: 1 }); } }
   else { pen.fill(P(`M ${fx - w * .56} ${fy + 8} L ${fx - w * .56} ${fy - w * .12} Q ${fx - w * .5} ${fy - w * .42} ${fx} ${fy - w * .42} Q ${fx + w * .5} ${fy - w * .42} ${fx + w * .56} ${fy - w * .12} L ${fx + w * .56} ${fy + 8} Z`), k.shoes, { g: [fx, fy - 2, w * .6] });
     pen.fill(P(`M ${fx - w * .6} ${fy + 4} h ${w * 1.2} v 4 q 0 3 -4 3 h ${-w * 1.2 + 8} q -4 0 -4 -3 Z`), mix(k.shoes, '#ffffff', .7), { flat: 1 }); }
-  if (wear === 'dress') return;
+  if (wear !== 'dress' && wear !== 'bare') trousers();
+  if (k.boots) { const y = fy - w * k.boots, a = w * .62; pen.fill(P(`M ${fx - a} ${y} Q ${fx} ${y + 4} ${fx + a} ${y} L ${fx + a * .95} ${fy + 2} L ${fx - a * .95} ${fy + 2} Z`), k.shoes, { g: [fx, fy - w * .5, w] }); if (!pen.sil) pen.line(P(`M ${fx - a} ${y + 2} Q ${fx} ${y + 6} ${fx + a} ${y + 2}`), 4, k.trim ?? mix(k.shoes, '#ffffff', .4)); }
+  if (k.trim && !pen.sil) pen.fill(k.boots ? star(fx, fy - w * .1, w * .3) : heart(fx, fy - w * .08, w * .24), k.trim, { flat: 1 });
+  function trousers() {
   if (!full) { pen.limb(P(`M ${x0} ${hipY - 6} L ${lerp(hx, fx, .42) + d * lift * .25} ${lerp(hipY, fy, .42)}`), w * 1.14, legs); return; }
   // long trousers with a flat turned-up hem
   const kx = hx + d * lift * .5, ky = lerp(hipY, fy, .5), hy = fy - w * .4, a = w * .6;
@@ -324,6 +327,7 @@ function legArt(pen, k, outfit, d, lift, cx) {
   if (pen.sil) return;
   pen.line(P(`M ${fx - a + 1.5} ${hy - 4} L ${fx + a - 1.5} ${hy - 4}`), 1.5, mix(legs, '#ffffff', .4));
   if (k.wear === 'sweater') for (const [u, o] of [[.42, -.22], [.68, .26]]) { const x = lerp(kx, fx, u) + o * w, y = lerp(hipY, hy, u); pen.line(P(`M ${x} ${y} l -4 -2.4 l 0 4 Z l 4 -2.4 l 0 4 Z l -2 4.4 M ${x} ${y} l 2 4.4`), 1.3, '#dfe8ee'); }
+  }
 }
 const BRUSH_BLUE = '#2b5c98', BRUSH_BLACK = '#1d1c22', BRUSH_RUST = '#b8662f';
 const BRUSH = [[.13, .045, BRUSH_BLACK], [.175, .05, BRUSH_BLUE], [.265, .04, BRUSH_BLUE, 1], [.345, .05, BRUSH_RUST], [.425, .07, BRUSH_BLACK], [.485, .04, BRUSH_BLUE], [.575, .05, BRUSH_RUST], [.625, .035, BRUSH_BLACK], [.665, .035, BRUSH_BLUE, 1], [.745, .06, BRUSH_BLACK], [.82, .045, BRUSH_RUST, 1], [.89, .045, BRUSH_BLACK], [.935, .045, BRUSH_BLUE]]; // place down the shirt, thickness, colour, dry brush
@@ -371,13 +375,14 @@ function armArt(pen, k, q, outfit, d) {
     const path = (t = 1) => `M ${x0} ${y0} L ${lerp(x0, x1, .5)} ${lerp(y0, y1, .5)} Q ${x1} ${y1} ${lerp(x1, x2, .5 * t + (t < 1 ? .1 : 0))} ${lerp(y1, y2, .5 * t + (t < 1 ? .1 : 0))}` + (t < 1 ? '' : ` L ${x2} ${y2}`);
     const th = Math.atan2(y2 - y1, x2 - x1); const hx = x2 + Math.cos(th) * s.hand * .35, hy = y2 + Math.sin(th) * s.hand * .35, hand = new Path2D(); hand.arc(hx, hy, s.hand, 0, 7); const ta = th - d * 1.15, tx = hx + Math.cos(ta) * s.hand * .92, ty = hy + Math.sin(ta) * s.hand * .92; hand.moveTo(tx + s.hand * .42, ty); hand.arc(tx, ty, s.hand * .42, 0, 7);
     if (doc) { pen.fill(hand, k.skin, { g: [hx, hy, s.hand] }); pen.limb(P(path()), s.limb * 1.12, coat); }
-    else if (LONG[wear]) { pen.fill(hand, k.skin, { g: [hx, hy, s.hand], skin: 1 }); pen.limb(P(path()), s.limb * 1.2, top); if (pen.sil) return;
+    else if (LONG[wear] || k.sleeves === 'long') { pen.fill(hand, k.skin, { g: [hx, hy, s.hand], skin: 1 }); pen.limb(P(path()), s.limb * 1.2, top); if (pen.sil) return;
       const nx = -Math.sin(th), ny = Math.cos(th), w = s.limb * .5; pen.line(P(`M ${x2 - Math.cos(th) * 3 + nx * w} ${y2 - Math.sin(th) * 3 + ny * w} L ${x2 - Math.cos(th) * 3 - nx * w} ${y2 - Math.sin(th) * 3 - ny * w}`), 1.8, mix(top, wear === 'sweater' ? '#ffffff' : s.deep, .3));
       if (wear === 'pirate') for (const [a, b, e, f] of [[x0, y0, x1, y1], [x1, y1, x2, y2]]) { const t1 = Math.atan2(f - b, e - a), mx = -Math.sin(t1) * s.limb * .56, my = Math.cos(t1) * s.limb * .56; for (const u of [.3, .72]) { const x = lerp(a, e, u), y = lerp(b, f, u); c.save(); c.lineCap = 'butt'; c.lineWidth = 5; c.strokeStyle = '#dd4b45'; c.stroke(P(`M ${x + mx} ${y + my} L ${x - mx} ${y - my}`)); c.restore(); } }
       if (wear === 'sweater') { const a2 = th / RAD - 90; heartOn(pen, lerp(x0, x1, .45) - d * 2, lerp(y0, y1, .45), 5, a2 * .5 + 12, d + 1); heartOn(pen, lerp(x0, x1, .95) + d * 2, lerp(y0, y1, .95), 5.6, a2 - 10, 1); heartOn(pen, lerp(x1, x2, .62), lerp(y1, y2, .62), 4.6, a2 + 14, 2); } }
     else { pen.limb(P(path()), s.limb * .94, k.skin, { skin: 1 }); pen.fill(hand, k.skin, pen.id === 'sticker' ? { g: [hx, hy, s.hand] } : { g: [hx, hy, s.hand * 1.1], skin: 1 }); if (pen.id === 'sticker' && !pen.sil) { c.strokeStyle = k.skin; c.lineWidth = s.limb * .8; c.stroke(P(`M ${lerp(x1, x2, .7)} ${lerp(y1, y2, .7)} L ${x2} ${y2}`)); }
       if (wear === 'blouse') { pen.limb(P(`M ${x0} ${y0} L ${lerp(x0, x1, .5)} ${lerp(y0, y1, .5)} Q ${x1} ${y1} ${lerp(x1, x2, .3)} ${lerp(y1, y2, .3)}`), s.limb * 1.24, top); flowerOn(pen, lerp(x0, x1, .35), lerp(y0, y1, .35), 6.5, d * 20, 1 + d); flowerOn(pen, lerp(x0, x1, .95), lerp(y0, y1, .95), 6.5, d * 50, 1); }
       else pen.limb(P(`M ${x0} ${y0} L ${lerp(x0, x1, wear === 'brush' ? .72 : .52)} ${lerp(y0, y1, wear === 'brush' ? .72 : .52)}`), s.limb * 1.2, top);
+      if (k.sleeves === 'puff') pen.fill(oval(lerp(x0, x1, .3), lerp(y0, y1, .3), s.limb * .86, s.limb * .8), top, { g: [x0, y0, s.limb] });
       if (wear === 'brush' && !pen.sil) { const t1 = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(t1), ny = Math.cos(t1), w = s.limb * .56; c.save(); [[.12, 3.6, 1], [.27, 2.6, 0], [.41, 4.2, 2], [.52, 2.4, 1], [.67, 2.8, 0], [.8, 3.4, 2]].forEach(([t, h, col]) => { const x = lerp(x0, x1, t * .98), y = lerp(y0, y1, t * .98), b = Math.cos(t1) * 2.4, e = Math.sin(t1) * 2.4; c.strokeStyle = [BRUSH_RUST, BRUSH_BLUE, BRUSH_BLACK][col]; c.lineWidth = h; c.lineCap = 'butt'; c.stroke(P(`M ${x + nx * w} ${y + ny * w} Q ${x + b} ${y + e} ${x - nx * w} ${y - ny * w}`)); }); c.restore(); } }
     if (k.watch && d > 0 && !pen.sil && !doc && !LONG[wear]) { const nx = -Math.sin(th), ny = Math.cos(th), wx = lerp(x1, x2, .72), wy = lerp(y1, y2, .72), w = s.limb * .46; pen.line(P(`M ${wx + nx * w} ${wy + ny * w} L ${wx - nx * w} ${wy - ny * w}`), 6, '#1b1a20'); pen.line(P(`M ${wx + nx * 3} ${wy + ny * 3} L ${wx - nx * 3} ${wy - ny * 3}`), 3.4, '#5a7fd0'); } 
 }
@@ -554,7 +559,9 @@ export const FAMILY = [
 ].map(makeDef);
 
 /* Invented kids. To add one, add an entry; `skin hair eye top bottom shoes` are the colours. */
-export { HAIRS, SUITS };
+export { HAIRS, SUITS, hatArt, maskArt };
+/** A pen for drawing clothes on their own, as pictures on a rail. */
+export const paperPen = c => new Pen(c, 'paper');
 const HATS = new Set(['pyjamas', 'pirate', 'royal']);
 export const CAST = [
   { id: 'pip', ...KIDS.pip },
@@ -563,6 +570,8 @@ export const CAST = [
   { id: 'mila', name: 'Mila', skin: '#fbdcc4', hair: '#e9bd5c', hairStyle: 'bob', eye: '#5f8f55', faceW: .98, cheeks: 1.05, eyeSize: 1.05, eyeGap: 1, ears: .9, nose: .9, brows: .9, freckles: false, glasses: false, lashes: true, wear: 'tee', top: '#7a5fd0', bottom: '#38456b', shoes: '#ff9a3c' },
 ].map(makeDef);
 
+/** What loose clothes can set and nobody has by themselves. */
+const NAKED = { sleeves: '', boots: 0, trim: undefined };
 let hairCtx; const hairProbe = () => hairCtx ??= document.createElement('canvas').getContext('2d');
 export class Character {
   /** Point this at an object with a sneeze() to give the sneeze its sound: Character.sound = sfx */
@@ -643,9 +652,12 @@ export class Character {
     if (!['pigtails', 'bun', 'ponytail'].includes(k.hairStyle)) hairBack(pen, k, W, H, rest); return hit;
   }
 
+  /** Loose clothes, made by dress() in clothes.js: { key, kid, back, body, neck, eyes, head }. `kid` replaces colours and wear, the rest
+   *  are painters (pen, measures) that are kept as pictures under `key`. They go over an outfit, or over nothing but a vest. */
+  clothes = null;
   /** hooks: behind (before everything), paint (on the skin, under the eyes), face (over the eyes, under the fringe), top (last). */
   draw(c, { shadow = true } = {}) {
-    const q = this.q, s = this.style, p = this.palette, kid = this.kidNow = Object.assign(this.kidNow ?? { ...this.def.kid }, { skin: p.skin, hair: p.hair, eye: p.iris, top: p.top, tie: p.tie, bottom: this.def.kid.wear === 'dress' ? p.top : p.bottom, shoes: p.shoes, hairStyle: this.hairStyle, shaved: this.hide.has('stubble') });
+    const q = this.q, s = this.style, p = this.palette, on = this.clothes, kid = this.kidNow = Object.assign(this.kidNow ?? {}, NAKED, this.def.kid, { skin: p.skin, hair: p.hair, eye: p.iris, top: p.top, tie: p.tie, bottom: this.def.kid.wear === 'dress' ? p.top : p.bottom, shoes: p.shoes, hairStyle: this.hairStyle, shaved: this.hide.has('stubble') }, on?.kid);
     const W = s.headW * kid.faceW, H = s.headH, fit = this.outfit, hs = kid.hairStyle;
     const tr = c.getTransform(), want = Math.hypot(tr.a, tr.b) * this.scale * s.unit * 1.1;
     if (want > this.res || want < this.res * .6) this.res = Math.pow(1.25, Math.ceil(Math.log(want) / Math.log(1.25))); // steps, so a growing kid doesn't repaint every frame
@@ -653,7 +665,10 @@ export class Character {
     const within = (m, fn) => { c.save(); c.transform(...m); fn(c); c.restore(); }, hook = (n, m) => this.hooks[n] && within(m, this.hooks[n]);
     c.save();
     if (shadow) { const up = clamp(-q.y / 90, 0, .6) * -1 + 1, w = s.hip * 1.35 * s.unit * this.scale; c.fillStyle = 'rgba(45,20,70,.18)'; c.beginPath(); c.ellipse(this.x + q.x * s.unit * this.scale, this.y + 4 * this.scale, w * up, w * .15 * up, 0, 0, 7); c.fill(); }
+    const at = { leg: s.leg, T: s.torso, sh: s.shoulder, hp: s.hip, hipY: -s.leg, neckY: -s.leg - s.torso, W, H, gap: .43 * kid.eyeGap };
+    const worn = (n, box) => on?.[n] && part('on' + n + on.key, '', box, x => on[n](x, at)), around = [-s.hip * 3.4, at.neckY - s.torso, s.hip * 6.8, s.torso * 2 + s.leg + 12];
     hook('behind', this.m.head);
+    if (on?.back) within(this.torso, () => { c.transform(1, 0, q.swing * .012, 1, 0, 0); worn('back', around); });
     // loose hair is cached per side in five steps of tidiness
     const halves = (n, fn) => { for (const d of ['l', 'r']) { const tidy = Math.round(clamp(this.tidy[d], 0, 1) * 4) / 4, wet = Math.round(clamp(this.wet[d], 0, 1) * 2) / 2, col = mix(kid.hair, '#3a2418', wet * .34); part(n + 'loose' + d + tidy + 'w' + wet, col, [d === 'l' ? -W * 1.75 : -W * .01, -H * 1.7, W * 1.76, H * 3.9], x => fn(x, { ...kid, hair: col }, { swing: 0, lift: 0, turn: 0, tidy, wet })); } };
     const pen = this.pen(c), hair = kid.hair + (kid.tie ?? kid.top);
@@ -667,17 +682,20 @@ export class Character {
     });
     within(this.base, () => { const cx = Math.sin(q.rot * RAD) * -s.torso * .4; legArt(pen, kid, fit, -1, q.lL, cx); legArt(pen, kid, fit, 1, q.lR, cx); });
     within(this.torso, () => {
-      const top = -s.leg - s.torso; part('torso' + fit, kid.top + kid.bottom + kid.skin, [-s.hip * 1.5, top - 10, s.hip * 3, s.torso + s.leg * .3 + 34], x => torsoArt(x, kid, fit));
+      const top = -s.leg - s.torso; part('torso' + fit + kid.wear, kid.top + kid.bottom + kid.skin, [-s.hip * 1.5, top - 10, s.hip * 3, s.torso + s.leg * .3 + 34], x => torsoArt(x, kid, fit)); worn('body', around);
       if (!q.frontL) armArt(pen, kid, q, fit, -1); if (!q.frontR) armArt(pen, kid, q, fit, 1);
+      worn('neck', around);
     });
     within(this.headM, () => part('head' + (kid.stubble ? kid.shaved ? 'shaved' : 'stubble' : ''), kid.skin + kid.hair, [-W * 1.35, -H * 1.1, W * 2.7, H * 2.3], x => headArt(x, kid, W, H, REST)));
     hook('paint', this.m.face);
     if (fit === 'hero') within(this.headM, () => { c.translate(q.turn * W * .2, q.nod * H * .13); maskArt(pen, W, H, .43 * kid.eyeGap); });
     within(this.headM, () => face(pen, kid, W, H, q));
     hook('face', this.m.face);
+    if (on?.eyes) within(this.headM, () => { c.translate(q.turn * W * .2, q.nod * H * .13); worn('eyes', [-W * 1.4, -H, W * 2.8, H * 2]); });
     within(this.headM, () => {
       if (!this.hide.has('hairFront')) { c.save(); c.transform(1, 0, q.swing * .002, 1, 0, 0); if (hs === 'loose') halves('front', (x, k, r) => hairFront(x, k, W, H, r)); else part('front' + hs, hair + (hs === 'wisps' || hs === 'pigtails' ? kid.skin : ''), [-W * 1.4, -H * 1.65, W * 2.8, hs === 'braid' ? H * 3.9 : H * 2.95], x => hairFront(x, kid, W, H, { swing: 0, lift: 0, turn: 0 })); c.restore(); }
       if (fit === 'doctor') headband(pen, W, H, q); else if (HATS.has(fit)) part('hat' + fit, '', [-W * 1.6, -H * 1.95, W * 3.2, H * 1.9], x => hatArt(x, fit, W, H));
+      worn('head', [-W * 2, -H * 3, W * 4, H * 3.6]);
     });
     if (q.frontL || q.frontR) within(this.torso, () => { if (q.frontL) armArt(pen, kid, q, fit, -1); if (q.frontR) armArt(pen, kid, q, fit, 1); });
     hook('top', this.m.head);
