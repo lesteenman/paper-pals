@@ -28,6 +28,7 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 
 Tests: serve the folder on port 8123, then `node test/play.cjs OUTDIR 1280 800` plays every game to the end;
 add `monkey` for random multi-finger mashing first. `test/back.cjs` checks the back gesture. `test/screens.cjs` takes screenshots.
+- `test/icons.cjs` draws the app icons from the characters into `icons/`. Give changed icons a new file name (also in the manifest, `index.html` and `sw.js`): Chrome only updates the icon of an installed app when its address changes.
 - `test/family.cjs` presses every button and everyone in the family game, then mashes at random.
 - `test/food.cjs` cooks by tapping only, takes a topping off again, and checks that nobody at the table goes without.
 - `test/dressup.cjs` puts every piece of clothing on everyone, and tries the beads.
