@@ -14,6 +14,7 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 - `js/unicorn.js`: the muddy unicorn: it jumps in a mud pool, then soap, rinse, blow-dry, brush, and clips in its mane. The unicorn is drawn here too.
 - `js/trains.js`: the train world, for the youngest: tapping trains on many tracks, bears on board, and the big train itself.
 - `js/spot.js`: out for a drive: tap what passes by outside the car window. `js/tally.js`: the row of shadows at the top that shows what has been found and what is left.
+- `js/food.js`: the kitchen: making a pizza or a cake step by step (the classes in `steps`), and feeding it to everyone at the table. `js/kitchen.js`: the room, the food (FOOD), the tools and the oven. A new topping is one drawing in FOOD and its name in PIZZA_TOPS or CAKE_TOPS (eight each).
 - `js/games.js`: the five ways to play (Match, Follow, Maze, Rub, Pop).
 - `js/doctor.js`: treat the patient: the illnesses (CASES), what each tool does (STEPS), and how people and pets look ill.
 - `js/tools.js`: the doctor's bag and its nine tools.
@@ -28,6 +29,7 @@ Serve this folder over HTTPS and open it; "Install app" / "Add to Home screen" p
 Tests: serve the folder on port 8123, then `node test/play.cjs OUTDIR 1280 800` plays every game to the end;
 add `monkey` for random multi-finger mashing first. `test/back.cjs` checks the back gesture. `test/screens.cjs` takes screenshots.
 - `test/family.cjs` presses every button and everyone in the family game, then mashes at random.
+- `test/food.cjs` cooks by tapping only, takes a topping off again, and checks that nobody at the table goes without.
 - `test/dressup.cjs` puts every piece of clothing on everyone, and tries the beads.
 - `test/teeth.cjs` checks the ways to get toothpaste on the brush.
 - `test/sloppy.cjs` drags beside the line and past the goal, like small fingers do. `test/rescue.cjs` breaks a game on purpose and checks that the app recovers.

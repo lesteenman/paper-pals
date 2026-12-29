@@ -90,6 +90,10 @@ export const sfx = {
   neigh: () => { for (let i = 0; i < 11; i++) tone(980 - i * 45, { to: 860 - i * 45, at: i * 0.065, dur: 0.07, vol: 0.12, type: 'triangle' }); },
   putt: () => { for (let i = 0; i < 6; i++) tone(120, { to: 70, at: i * 0.1, dur: 0.07, vol: 0.4, type: 'triangle' }); },
   honk: () => { for (const at of [0, 0.22]) { tone(392, { at, dur: 0.16, vol: 0.14, type: 'triangle' }); tone(494, { at, dur: 0.16, vol: 0.14, type: 'triangle' }); } },
+  munch: () => { for (const at of [0, 0.13, 0.27]) noise({ at, dur: 0.08, vol: 0.3, f: 1500 - at * 1500, to: 700, q: 1.3 }); },
+  crack: () => { noise({ dur: 0.05, vol: 0.4, f: 3200, q: 1.5 }); noise({ at: 0.07, dur: 0.07, vol: 0.25, f: 1500, q: 1.2 }); },
+  sizzle: () => noise({ dur: 0.5, vol: 0.06, f: 5200, to: 4300, q: 0.6, attack: 0.15 }),
+  ding: () => { tone(1568, { dur: 1.1, vol: 0.3 }); tone(3136, { dur: 0.6, vol: 0.1 }); },
   toot: () => { tone(523, { dur: 0.3, vol: 0.12, type: 'triangle' }); tone(659, { dur: 0.3, vol: 0.12, type: 'triangle' }); },
 };
 
