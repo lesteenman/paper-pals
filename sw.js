@@ -3,7 +3,7 @@
 //   - a new set is downloaded beside the old one, and only used at the next start (or reload) once it is complete.
 // The files are found by following the imports from index.html, so a new js file needs no change here.
 const META = 'paper-pals-meta', SET = 'paper-pals-set-';
-const EXTRA = ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const EXTRA = ['manifest.webmanifest', 'icons/app-192.png', 'icons/app-512.png', 'icons/app-round-512.png'];
 const url = (p) => new URL(p, self.registration.scope).href;
 
 const readState = async () => (await (await (await caches.open(META)).match(url('state')))?.json()) ?? {};
